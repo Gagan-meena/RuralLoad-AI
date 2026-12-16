@@ -1,0 +1,238 @@
+id,name,type,lat,lon,block,coord_source,is_synthetic
+mandi-muhana,Muhana Mandi (Jaipur F&V),mandi,26.8112,75.7832,Sanganer,"indiamapia.com (Muhana, PIN 302029)",0
+mandi-dudu-1,"Notified mandi, Mauzamabad (Dudu)",mandi,26.674302,75.369857,Dudu,PMGSY geotagged facility,0
+mandi-dudu-2,"Notified mandi, Narayana (Dudu)",mandi,26.781868,75.20525,Dudu,PMGSY geotagged facility,0
+mandi-phagi-3,"Notified mandi, Phagi (Phagi)",mandi,26.584221,75.558893,Phagi,PMGSY geotagged facility,0
+mandi-amber-4,"Notified mandi, Jahota (Amber)",mandi,27.108762,75.690462,Amber,PMGSY geotagged facility,0
+mandi-amber-5,"Notified mandi, Jalsoo (Amber)",mandi,27.113847,75.628165,Amber,PMGSY geotagged facility,0
+mandi-amber-6,"Notified mandi, Achrol (Amber)",mandi,27.133711,75.962291,Amber,PMGSY geotagged facility,0
+mandi-phagi-7,"Notified mandi, Renwal Manji (Phagi)",mandi,26.693052,75.680384,Phagi,PMGSY geotagged facility,0
+mandi-dudu-8,"Notified mandi, Akhepura (Dudu)",mandi,26.758514,75.356384,Dudu,PMGSY geotagged facility,0
+mandi-phagi-9,"Notified mandi, Madhorajpura (Phagi)",mandi,26.577695,75.648776,Phagi,PMGSY geotagged facility,0
+mandi-dudu-10,"Notified mandi, Dudu (Dudu)",mandi,26.673258,75.232614,Dudu,PMGSY geotagged facility,0
+mandi-amber-11,"Notified mandi, Raithal (Amber)",mandi,27.114589,75.526592,Amber,PMGSY geotagged facility,0
+mandi-sanganer-12,"Notified mandi, Watika (Sanganer)",mandi,26.713181,75.804115,Sanganer,PMGSY geotagged facility,0
+mandi-sanganer-13,"Notified mandi, Muhana (Sanganer)",mandi,26.801262,75.749215,Sanganer,PMGSY geotagged facility,0
+cc001,"Collection Centre or Pack House, Khorabeesal (Amber)",collection_centre,27.016952,75.704642,Amber,PMGSY geotagged facility,0
+cc002,"Collection Centre or Pack House, Chandwaji (Amber)",collection_centre,27.220901,75.948378,Amber,PMGSY geotagged facility,0
+cc003,"Collection Centre or Pack House, Chak Degrawas (Amber)",collection_centre,27.113687,75.801671,Amber,PMGSY geotagged facility,0
+cc004,"Collection Centre or Pack House, Gudha Surjan (Amber)",collection_centre,27.127242,75.636993,Amber,PMGSY geotagged facility,0
+cc005,"Collection Centre or Pack House, Chandawas (Amber)",collection_centre,27.21264,75.97892,Amber,PMGSY geotagged facility,0
+cc006,"Collection Centre or Pack House, Bugalya (Amber)",collection_centre,27.031896,75.533973,Amber,PMGSY geotagged facility,0
+cc007,"Collection Centre or Pack House, Chatarpura (Amber)",collection_centre,27.055899,75.675871,Amber,PMGSY geotagged facility,0
+cc008,"Collection Centre or Pack House, Khora Shyamdas (Amber)",collection_centre,27.097969,75.812197,Amber,PMGSY geotagged facility,0
+cc009,"Collection Centre or Pack House, Boodthal (Amber)",collection_centre,27.10692,75.768378,Amber,PMGSY geotagged facility,0
+cc010,"Collection Centre or Pack House, Kookas (Amber)",collection_centre,27.04187,75.893906,Amber,PMGSY geotagged facility,0
+cc011,"Collection Centre or Pack House, Gohandi (Phagi)",collection_centre,26.687807,75.59142,Phagi,PMGSY geotagged facility,0
+cc012,"Collection Centre or Pack House, Nangal Purohit (Amber)",collection_centre,27.06081,75.762429,Amber,PMGSY geotagged facility,0
+cc013,"Collection Centre or Pack House, Gokulpura (Sambhar)",collection_centre,26.958912,75.493102,Sambhar,PMGSY geotagged facility,0
+cc014,"Collection Centre or Pack House, Gokulpura (Sambhar)",collection_centre,26.959177,75.49472,Sambhar,PMGSY geotagged facility,0
+cc015,"Collection Centre or Pack House, Gokulpura (Sambhar)",collection_centre,26.955477,75.4796,Sambhar,PMGSY geotagged facility,0
+cc016,"Collection Centre or Pack House, Kanwar Ka Bas (Jhotwara)",collection_centre,26.954833,75.559566,Jhotwara,PMGSY geotagged facility,0
+cc017,"Collection Centre or Pack House, Marwa (Dudu)",collection_centre,26.797446,74.947629,Dudu,PMGSY geotagged facility,0
+cc018,"Collection Centre or Pack House, Kant (Amber)",collection_centre,27.161418,75.927155,Amber,PMGSY geotagged facility,0
+cc019,"Collection Centre or Pack House, Chetawala (Amber)",collection_centre,27.079406,75.780113,Amber,PMGSY geotagged facility,0
+cc020,"Collection Centre or Pack House, Kiratpura (Amber)",collection_centre,27.163777,75.909308,Amber,PMGSY geotagged facility,0
+cc021,"Collection Centre or Pack House, Pokharawala Anandpura (Amber)",collection_centre,27.12387,75.847545,Amber,PMGSY geotagged facility,0
+cc022,"Collection Centre or Pack House, Kotra (Amber)",collection_centre,27.074408,75.843585,Amber,PMGSY geotagged facility,0
+cc023,"Collection Centre or Pack House, Ghatwada (Amber)",collection_centre,27.169497,75.882409,Amber,PMGSY geotagged facility,0
+cc024,"Collection Centre or Pack House, Kanwarpura (Amber)",collection_centre,27.242387,75.991736,Amber,PMGSY geotagged facility,0
+cc025,"Collection Centre or Pack House, Chimanpura (Amber)",collection_centre,27.119197,75.706543,Amber,PMGSY geotagged facility,0
+cc026,"Collection Centre or Pack House, Chitanukalan (Amber)",collection_centre,27.204159,75.92864,Amber,PMGSY geotagged facility,0
+cc027,"Collection Centre or Pack House, Manda  Bhimsingh (Sambhar)",collection_centre,27.036665,75.34187,Sambhar,PMGSY geotagged facility,0
+cc028,"Collection Centre or Pack House, Chhaprari (Amber)",collection_centre,27.114878,75.901699,Amber,PMGSY geotagged facility,0
+cc029,"Collection Centre or Pack House, Chirnotiya (Sambhar)",collection_centre,26.992598,75.408388,Sambhar,PMGSY geotagged facility,0
+cc030,"Collection Centre or Pack House, Kankrel (Amber)",collection_centre,27.034168,75.937659,Amber,PMGSY geotagged facility,0
+cc031,"Collection Centre or Pack House, Manpura Mancheri (Amber)",collection_centre,27.194382,75.882845,Amber,PMGSY geotagged facility,0
+cc032,"Collection Centre or Pack House, Narayana (Dudu)",collection_centre,26.789091,75.202151,Dudu,PMGSY geotagged facility,0
+cc033,"Collection Centre or Pack House, Chirara (Amber)",collection_centre,27.083113,75.800204,Amber,PMGSY geotagged facility,0
+cc034,"Collection Centre or Pack House, Chittora (Phagi)",collection_centre,26.636276,75.703508,Phagi,PMGSY geotagged facility,0
+cc035,"Collection Centre or Pack House, Mandor (Phagi)",collection_centre,26.703814,75.533414,Phagi,PMGSY geotagged facility,0
+cc036,"Collection Centre or Pack House, Mandi (Phagi)",collection_centre,26.545771,75.587977,Phagi,PMGSY geotagged facility,0
+cc037,"Collection Centre or Pack House, Nangal Ladi (Amber)",collection_centre,27.054301,75.577831,Amber,PMGSY geotagged facility,0
+cc038,"Warehouse, Phagi (Phagi)",warehouse,26.580524,75.567435,Phagi,PMGSY geotagged facility,0
+cc039,"Collection Centre or Pack House, Phagi (Phagi)",collection_centre,26.575264,75.56323,Phagi,PMGSY geotagged facility,0
+cc040,"Collection Centre or Pack House, Hanumanpura With chak (Amber)",collection_centre,27.060826,75.791082,Amber,PMGSY geotagged facility,0
+cc041,"Collection Centre or Pack House, Rampura (Amber)",collection_centre,27.06462,75.802792,Amber,PMGSY geotagged facility,0
+cc042,"Collection Centre or Pack House, Rampura (Amber)",collection_centre,27.102077,75.731691,Amber,PMGSY geotagged facility,0
+cc043,"Collection Centre or Pack House, Risani (Amber)",collection_centre,27.119957,75.78412,Amber,PMGSY geotagged facility,0
+cc044,"Collection Centre or Pack House, Jahota (Amber)",collection_centre,27.108878,75.690092,Amber,PMGSY geotagged facility,0
+cc045,"Collection Centre or Pack House, Harchandpura Kankarwala (Amber)",collection_centre,27.237207,75.997481,Amber,PMGSY geotagged facility,0
+cc046,"Collection Centre or Pack House, Jairampura (Amber)",collection_centre,27.071438,75.698448,Amber,PMGSY geotagged facility,0
+cc047,"Collection Centre or Pack House, Israwala (Amber)",collection_centre,27.139913,75.838584,Amber,PMGSY geotagged facility,0
+cc048,"Warehouse, Jalsoo (Amber)",warehouse,27.113425,75.631246,Amber,PMGSY geotagged facility,0
+cc049,"Collection Centre or Pack House, Jalsoo (Amber)",collection_centre,27.112406,75.626099,Amber,PMGSY geotagged facility,0
+cc050,"Collection Centre or Pack House, Achrol (Amber)",collection_centre,27.126961,75.960811,Amber,PMGSY geotagged facility,0
+cc051,"Warehouse, Achrol (Amber)",warehouse,27.132812,75.956923,Amber,PMGSY geotagged facility,0
+cc052,"Collection Centre or Pack House, Jaitpura Kheenchee (Amber)",collection_centre,27.136106,75.915532,Amber,PMGSY geotagged facility,0
+cc053,"Collection Centre or Pack House, Looniyawas (Amber)",collection_centre,27.049449,75.788668,Amber,PMGSY geotagged facility,0
+cc054,"Collection Centre or Pack House, Khora Meena (Amber)",collection_centre,27.049912,75.932626,Amber,PMGSY geotagged facility,0
+cc055,"Collection Centre or Pack House, Agarpura (Sambhar)",collection_centre,26.905303,75.28614,Sambhar,PMGSY geotagged facility,0
+cc056,"Collection Centre or Pack House, Akhepura (Amber)",collection_centre,27.023362,75.813335,Amber,PMGSY geotagged facility,0
+cc057,"Collection Centre or Pack House, Renwal Manji (Phagi)",collection_centre,26.697481,75.683767,Phagi,PMGSY geotagged facility,0
+cc058,"Collection Centre or Pack House, Seengwana (Amber)",collection_centre,27.103172,75.881814,Amber,PMGSY geotagged facility,0
+cc059,"Collection Centre or Pack House, Sankhla Ka Bas (Sambhar)",collection_centre,26.998483,75.457805,Sambhar,PMGSY geotagged facility,0
+cc060,"Collection Centre or Pack House, Bhambori (Jhotwara)",collection_centre,26.956974,75.61878,Jhotwara,PMGSY geotagged facility,0
+cc061,"Collection Centre or Pack House, Roondal (Amber)",collection_centre,27.23148,75.880213,Amber,PMGSY geotagged facility,0
+cc062,"Collection Centre or Pack House, Lakher (Amber)",collection_centre,27.252616,75.951168,Amber,PMGSY geotagged facility,0
+cc063,"Collection Centre or Pack House, Mothoo Ka Bas (Amber)",collection_centre,27.081054,75.753867,Amber,PMGSY geotagged facility,0
+cc064,"Collection Centre or Pack House, Bhainsawa (Sambhar)",collection_centre,27.07077,75.497222,Sambhar,PMGSY geotagged facility,0
+cc065,"Collection Centre or Pack House, Bhainsawa (Sambhar)",collection_centre,27.045918,75.494862,Sambhar,PMGSY geotagged facility,0
+cc066,"Collection Centre or Pack House, Bhainsawa (Sambhar)",collection_centre,27.046738,75.489812,Sambhar,PMGSY geotagged facility,0
+cc067,"Collection Centre or Pack House, Begas (Jhotwara)",collection_centre,26.874497,75.548102,Jhotwara,PMGSY geotagged facility,0
+cc068,"Cold Storage, Madhorajpura (Phagi)",cold_storage,26.578753,75.655299,Phagi,PMGSY geotagged facility,0
+cc069,"Collection Centre or Pack House, Madhorajpura (Phagi)",collection_centre,26.573221,75.642753,Phagi,PMGSY geotagged facility,0
+cc070,"Collection Centre or Pack House, Dhana Ka Bas (Sambhar)",collection_centre,27.076765,75.446608,Sambhar,PMGSY geotagged facility,0
+cc071,"Collection Centre or Pack House, Dhani Suja Ka Bas (Sambhar)",collection_centre,26.995243,75.430167,Sambhar,PMGSY geotagged facility,0
+cc072,"Collection Centre or Pack House, Anoppura (Amber)",collection_centre,27.143864,75.61793,Amber,PMGSY geotagged facility,0
+cc073,"Collection Centre or Pack House, Labana (Amber)",collection_centre,27.105329,75.95731,Amber,PMGSY geotagged facility,0
+cc074,"Collection Centre or Pack House, Mundota (Amber)",collection_centre,27.015616,75.577183,Amber,PMGSY geotagged facility,0
+cc075,"Collection Centre or Pack House, Loharwara (Sambhar)",collection_centre,27.043735,75.428115,Sambhar,PMGSY geotagged facility,0
+cc076,"Collection Centre or Pack House, Loharwara (Sambhar)",collection_centre,27.0577,75.455472,Sambhar,PMGSY geotagged facility,0
+cc077,"Collection Centre or Pack House, Loharwara (Sambhar)",collection_centre,27.062078,75.454533,Sambhar,PMGSY geotagged facility,0
+cc078,"Collection Centre or Pack House, Neemera (Jhotwara)",collection_centre,26.891541,75.814095,Jhotwara,PMGSY geotagged facility,0
+cc079,"Collection Centre or Pack House, Mohan Ka Bas (Sambhar)",collection_centre,27.075485,75.461783,Sambhar,PMGSY geotagged facility,0
+cc080,"Collection Centre or Pack House, Mohan Ka Bas (Sambhar)",collection_centre,27.077358,75.463952,Sambhar,PMGSY geotagged facility,0
+cc081,"Collection Centre or Pack House, Pachar (Jhotwara)",collection_centre,26.956887,75.586052,Jhotwara,PMGSY geotagged facility,0
+cc082,"Collection Centre or Pack House, Sangawala (Amber)",collection_centre,27.149173,75.910133,Amber,PMGSY geotagged facility,0
+cc083,"Collection Centre or Pack House, Arniya (Amber)",collection_centre,27.240671,75.978609,Amber,PMGSY geotagged facility,0
+cc084,"Collection Centre or Pack House, Dudu (Dudu)",collection_centre,26.688828,75.237232,Dudu,PMGSY geotagged facility,0
+cc085,"Collection Centre or Pack House, Baberwalan Ki Dhani (Sambhar)",collection_centre,26.974215,75.386387,Sambhar,PMGSY geotagged facility,0
+cc086,"Collection Centre or Pack House, Fatehpura (Jhotwara)",collection_centre,26.886764,75.587134,Jhotwara,PMGSY geotagged facility,0
+cc087,"Collection Centre or Pack House, Bagwada (Amber)",collection_centre,27.091719,75.849289,Amber,PMGSY geotagged facility,0
+cc088,"Collection Centre or Pack House, Sewapura (Amber)",collection_centre,27.054127,75.81054,Amber,PMGSY geotagged facility,0
+cc089,"Collection Centre or Pack House, Baseri (Jhotwara)",collection_centre,26.90865,75.525861,Jhotwara,PMGSY geotagged facility,0
+cc090,"Collection Centre or Pack House, Radhakishanpura (Amber)",collection_centre,27.078224,75.577245,Amber,PMGSY geotagged facility,0
+cc091,"Collection Centre or Pack House, Kesa Ka Bas (Sambhar)",collection_centre,27.101415,75.465803,Sambhar,PMGSY geotagged facility,0
+cc092,"Collection Centre or Pack House, Barna (Amber)",collection_centre,27.097942,75.588289,Amber,PMGSY geotagged facility,0
+cc093,"Collection Centre or Pack House, Shyosinghpura  Shyopura (Jhotwara)",collection_centre,26.90828,75.551128,Jhotwara,PMGSY geotagged facility,0
+cc094,"Collection Centre or Pack House, Hingoniya (Sambhar)",collection_centre,27.03432,75.435328,Sambhar,PMGSY geotagged facility,0
+cc095,"Collection Centre or Pack House, Khejrawas (Sambhar)",collection_centre,26.984393,75.475383,Sambhar,PMGSY geotagged facility,0
+cc096,"Collection Centre or Pack House, Durjaniyawas (Jhotwara)",collection_centre,26.951839,75.583384,Jhotwara,PMGSY geotagged facility,0
+cc097,"Collection Centre or Pack House, Hingoniya (Sambhar)",collection_centre,27.03236,75.455513,Sambhar,PMGSY geotagged facility,0
+cc098,"Collection Centre or Pack House, Raithal (Amber)",collection_centre,27.112844,75.533664,Amber,PMGSY geotagged facility,0
+cc099,"Collection Centre or Pack House, Biharipura (Amber)",collection_centre,27.142736,75.690894,Amber,PMGSY geotagged facility,0
+cc100,"Collection Centre or Pack House, Biharipura (Amber)",collection_centre,27.14762,75.683776,Amber,PMGSY geotagged facility,0
+cc101,"Warehouse, Biharipura (Amber)",warehouse,27.147482,75.684501,Amber,PMGSY geotagged facility,0
+cc102,"Collection Centre or Pack House, Shripura (Amber)",collection_centre,27.093842,75.611411,Amber,PMGSY geotagged facility,0
+cc103,"Collection Centre or Pack House, Basri Kalan (Sambhar)",collection_centre,27.096893,75.507667,Sambhar,PMGSY geotagged facility,0
+cc104,"Collection Centre or Pack House, Ani (Amber)",collection_centre,27.127371,75.960789,Amber,PMGSY geotagged facility,0
+cc105,"Collection Centre or Pack House, Harnathpura (Sambhar)",collection_centre,27.108295,75.492528,Sambhar,PMGSY geotagged facility,0
+cc106,"Collection Centre or Pack House, Joshiwas (Sambhar)",collection_centre,26.982163,75.483242,Sambhar,PMGSY geotagged facility,0
+cc107,"Collection Centre or Pack House, Daulatpura (Amber)",collection_centre,27.084099,75.831943,Amber,PMGSY geotagged facility,0
+cc108,"Collection Centre or Pack House, Dhani Acharonki (Sambhar)",collection_centre,27.033682,75.503403,Sambhar,PMGSY geotagged facility,0
+cc109,"Collection Centre or Pack House, Dhani Nagan (Sambhar)",collection_centre,26.983165,75.42393,Sambhar,PMGSY geotagged facility,0
+cc110,"Collection Centre or Pack House, Doongri (Sambhar)",collection_centre,27.022508,75.452988,Sambhar,PMGSY geotagged facility,0
+cc111,"Collection Centre or Pack House, Dhani Harnath Pura (Sambhar)",collection_centre,26.979843,75.329762,Sambhar,PMGSY geotagged facility,0
+cc112,"Collection Centre or Pack House, Dhand (Amber)",collection_centre,27.075617,75.938016,Amber,PMGSY geotagged facility,0
+cc113,"Collection Centre or Pack House, Harsooliya (Phagi)",collection_centre,26.678255,75.646218,Phagi,PMGSY geotagged facility,0
+cc114,"Warehouse, Harsooliya (Phagi)",warehouse,26.668684,75.652184,Phagi,PMGSY geotagged facility,0
+cc115,"Collection Centre or Pack House, Punana (Amber)",collection_centre,27.08091,75.545965,Amber,PMGSY geotagged facility,0
+cc116,"Collection Centre or Pack House, Dhani Acheron Ki (Sambhar)",collection_centre,27.042452,75.52556,Sambhar,PMGSY geotagged facility,0
+cc117,"Collection Centre or Pack House, Shri Govindpura (Amber)",collection_centre,27.151385,75.852992,Amber,PMGSY geotagged facility,0
+cc118,"Collection Centre or Pack House, Banshipura (Sambhar)",collection_centre,27.015535,75.372828,Sambhar,PMGSY geotagged facility,0
+cc119,"Collection Centre or Pack House, Bheempura (Amber)",collection_centre,27.11108,75.864269,Amber,PMGSY geotagged facility,0
+cc120,"Collection Centre or Pack House, Degrawas (Amber)",collection_centre,27.111266,75.806178,Amber,PMGSY geotagged facility,0
+cc121,"Collection Centre or Pack House, Haripura (Sambhar)",collection_centre,26.950935,75.43672,Sambhar,PMGSY geotagged facility,0
+cc122,"Collection Centre or Pack House, Sundarpura (Amber)",collection_centre,27.221653,75.918968,Amber,PMGSY geotagged facility,0
+cc123,"Collection Centre or Pack House, Ramsinghpura Urf Dodiyan (Sambhar)",collection_centre,27.118548,75.492635,Sambhar,PMGSY geotagged facility,0
+cc124,"Collection Centre or Pack House, Dhankya (Jhotwara)",collection_centre,26.929024,75.580723,Jhotwara,PMGSY geotagged facility,0
+cc125,"Collection Centre or Pack House, Jorpura Jobner (Sambhar)",collection_centre,26.97964,75.355595,Sambhar,PMGSY geotagged facility,0
+cc126,"Collection Centre or Pack House, Dhani Panna Baba (Sambhar)",collection_centre,27.015717,75.492075,Sambhar,PMGSY geotagged facility,0
+cc127,"Collection Centre or Pack House, Puth Ka Bas Chawa Ka Bas (Amber)",collection_centre,27.195843,75.916287,Amber,PMGSY geotagged facility,0
+cc128,"Collection Centre or Pack House, Beelpur (Amber)",collection_centre,27.220297,75.906128,Amber,PMGSY geotagged facility,0
+cc129,"Collection Centre or Pack House, Bilochi (Amber)",collection_centre,27.135621,75.854188,Amber,PMGSY geotagged facility,0
+cc130,"Collection Centre or Pack House, Kalakh (Sambhar)",collection_centre,26.953748,75.467853,Sambhar,PMGSY geotagged facility,0
+cc131,"Collection Centre or Pack House, Kalakh (Sambhar)",collection_centre,26.954345,75.465832,Sambhar,PMGSY geotagged facility,0
+cc132,"Collection Centre or Pack House, Syari (Amber)",collection_centre,27.159324,75.970298,Amber,PMGSY geotagged facility,0
+cc133,"Collection Centre or Pack House, Bhuranpura Nestiwas (Amber)",collection_centre,27.263891,75.98556,Amber,PMGSY geotagged facility,0
+cc134,"Collection Centre or Pack House, Bishangarh (Amber)",collection_centre,27.022178,75.815155,Amber,PMGSY geotagged facility,0
+cc135,"Collection Centre or Pack House, Jorpura (Sambhar)",collection_centre,27.02141,75.498515,Sambhar,PMGSY geotagged facility,0
+cc136,"Collection Centre or Pack House, Jugalpura (Amber)",collection_centre,27.193646,75.955391,Amber,PMGSY geotagged facility,0
+cc137,"Collection Centre or Pack House, Murlipura (Sambhar)",collection_centre,27.022464,75.417418,Sambhar,PMGSY geotagged facility,0
+cc138,"Collection Centre or Pack House, Murlipura (Sambhar)",collection_centre,27.022625,75.41639,Sambhar,PMGSY geotagged facility,0
+cc139,"Collection Centre or Pack House, Deo Ka Harmara (Amber)",collection_centre,27.251153,75.933972,Amber,PMGSY geotagged facility,0
+cc140,"Collection Centre or Pack House, Dhani Dhagra Ki (Sambhar)",collection_centre,27.067173,75.390055,Sambhar,PMGSY geotagged facility,0
+cc141,"Collection Centre or Pack House, Maheshwas Kalan (Amber)",collection_centre,27.049306,75.62369,Amber,PMGSY geotagged facility,0
+cc142,"Collection Centre or Pack House, Kuchyawas (Sambhar)",collection_centre,26.997743,75.487558,Sambhar,PMGSY geotagged facility,0
+cc143,"Warehouse, Muhana (Sanganer)",warehouse,26.806951,75.745988,Sanganer,PMGSY geotagged facility,0
+cc144,"Collection Centre or Pack House, Laxminarayanpura (Amber)",collection_centre,27.020329,75.798757,Amber,PMGSY geotagged facility,0
+cc145,"Collection Centre or Pack House, Sar (Amber)",collection_centre,27.14244,75.880487,Amber,PMGSY geotagged facility,0
+cc146,"Collection Centre or Pack House, Ballupura (Amber)",collection_centre,27.105228,75.541485,Amber,PMGSY geotagged facility,0
+cc147,"Collection Centre or Pack House, Raghunandan Pura (Sambhar)",collection_centre,27.051933,75.390852,Sambhar,PMGSY geotagged facility,0
+cc148,"Collection Centre or Pack House, Bhojpura Khurd (Sambhar)",collection_centre,27.02045,75.40382,Sambhar,PMGSY geotagged facility,0
+v800637,Pachkodiya (Sambhar),village,27.067327,75.390028,Sambhar,PMGSY geotagged panchayat HQ,0
+v160648,Bichpari (Amber),village,27.063066,75.550374,Amber,PMGSY geotagged panchayat HQ,0
+v361238,Gidani (Dudu),village,26.722265,75.288699,Dudu,PMGSY geotagged panchayat HQ,0
+v414411,Harsoli (Sambhar),village,27.140472,75.416018,Sambhar,PMGSY geotagged panchayat HQ,0
+v439963,Jagannathpura (Sanganer),village,26.775125,75.754792,Sanganer,PMGSY geotagged panchayat HQ,0
+v229117,Chitanukalan (Amber),village,27.204413,75.927931,Amber,PMGSY geotagged panchayat HQ,0
+v230164,Chittora (Phagi),village,26.640801,75.69856,Phagi,PMGSY geotagged panchayat HQ,0
+v270592,Dhand (Amber),village,27.073914,75.937556,Amber,PMGSY geotagged panchayat HQ,0
+v112341,Basri Khurd (Sambhar),village,27.173899,75.409027,Sambhar,PMGSY geotagged panchayat HQ,0
+v22426,Akoda (Dudu),village,26.812657,75.287663,Dudu,PMGSY geotagged panchayat HQ,0
+v137934,Bhankrota (Phagi),village,26.57424,75.705478,Phagi,PMGSY geotagged panchayat HQ,0
+v446969,Jalsoo (Amber),village,27.114051,75.629175,Amber,PMGSY geotagged panchayat HQ,0
+v195350,Chakwara (Phagi),village,26.605677,75.512888,Phagi,PMGSY geotagged panchayat HQ,0
+v144227,Bhatton Ki Gali (Amber),village,27.101524,75.707594,Amber,PMGSY geotagged panchayat HQ,0
+v36890,Anantpura (Sambhar),village,27.036086,75.339456,Sambhar,PMGSY geotagged panchayat HQ,0
+v41139,Anoppura (Amber),village,27.14418,75.617311,Amber,PMGSY geotagged panchayat HQ,0
+v974191,Sewa (Dudu),village,26.578116,75.284803,Dudu,PMGSY geotagged panchayat HQ,0
+v974347,Sewapura (Amber),village,27.061988,75.802528,Amber,PMGSY geotagged panchayat HQ,0
+v255280,Daulatpura (Amber),village,27.082974,75.831812,Amber,PMGSY geotagged panchayat HQ,0
+v581562,Korseena (Dudu),village,26.89013,75.035245,Dudu,PMGSY geotagged panchayat HQ,0
+v621513,Lasariya (Phagi),village,26.547579,75.488155,Phagi,PMGSY geotagged panchayat HQ,0
+v987783,Shyosinghpura  Shyopura (Jhotwara),village,26.908014,75.551897,Jhotwara,PMGSY geotagged panchayat HQ,0
+v112481,Bassinaga (Sambhar),village,26.984547,75.501235,Sambhar,PMGSY geotagged panchayat HQ,0
+v786905,Niwaroo (Jhotwara),village,26.973172,75.713107,Jhotwara,PMGSY geotagged panchayat HQ,0
+v118446,Beegolao (Dudu),village,26.738583,75.120935,Dudu,PMGSY geotagged panchayat HQ,0
+v669359,Mandi (Phagi),village,26.551505,75.58541,Phagi,PMGSY geotagged panchayat HQ,0
+v611043,Labana (Amber),village,27.107158,75.957909,Amber,PMGSY geotagged panchayat HQ,0
+v310023,Doongri Kalan (Sambhar),village,27.14521,75.465462,Sambhar,PMGSY geotagged panchayat HQ,0
+v470969,Jorpura Jobner (Sambhar),village,26.97208,75.367357,Sambhar,PMGSY geotagged panchayat HQ,0
+v211409,Chauru (Phagi),village,26.596378,75.450032,Phagi,PMGSY geotagged panchayat HQ,0
+v712481,Mokhampura (Dudu),village,26.775178,75.369971,Dudu,PMGSY geotagged panchayat HQ,0
+v631887,Looniyawas (Sambhar),village,27.252449,75.394442,Sambhar,PMGSY geotagged panchayat HQ,0
+v175675,Boraj (Dudu),village,26.869789,75.446587,Dudu,PMGSY geotagged panchayat HQ,0
+v436837,Itawa (Sambhar),village,27.247411,75.470117,Sambhar,PMGSY geotagged panchayat HQ,0
+v138655,Bhapura (Sanganer),village,26.741457,75.654735,Sanganer,PMGSY geotagged panchayat HQ,0
+v566474,Kishorpura (Phagi),village,26.485363,75.58997,Phagi,PMGSY geotagged panchayat HQ,0
+v511500,Karansar (Sambhar),village,27.09228,75.450477,Sambhar,PMGSY geotagged panchayat HQ,0
+v300271,Didawata (Phagi),village,26.496674,75.738527,Phagi,PMGSY geotagged panchayat HQ,0
+v349397,Garota (Dudu),village,26.788536,75.415791,Dudu,PMGSY geotagged panchayat HQ,0
+v190257,Chainpura (Dudu),village,26.776021,75.241435,Dudu,PMGSY geotagged panchayat HQ,0
+v398779,Harchandpura @ Deoliya (Sanganer),village,26.830282,75.590749,Sanganer,PMGSY geotagged panchayat HQ,0
+v714770,Moondoti (Sambhar),village,27.067613,75.358808,Sambhar,PMGSY geotagged panchayat HQ,0
+v258087,Dehra (Sambhar),village,26.95901,75.405882,Sambhar,PMGSY geotagged panchayat HQ,0
+v136195,Bhambhoriya (Sanganer),village,26.823969,75.639404,Sanganer,PMGSY geotagged panchayat HQ,0
+v965942,Sawarda (Dudu),village,26.742683,75.294412,Dudu,PMGSY geotagged panchayat HQ,0
+v1021142,Sursinghpura (Dudu),village,26.930934,75.313228,Dudu,PMGSY geotagged panchayat HQ,0
+v313487,Dudu (Dudu),village,26.679871,75.233645,Dudu,PMGSY geotagged panchayat HQ,0
+v698416,Mendwas (Phagi),village,26.502123,75.451906,Phagi,PMGSY geotagged panchayat HQ,0
+v757897,Nangal Siras (Amber),village,27.046928,75.723796,Amber,PMGSY geotagged panchayat HQ,0
+v924660,Rojri (Dudu),village,26.886625,75.311345,Dudu,PMGSY geotagged panchayat HQ,0
+v343949,Gangati Kalan (Dudu),village,26.734587,75.375782,Dudu,PMGSY geotagged panchayat HQ,0
+v175090,Boodthal (Amber),village,27.102078,75.767338,Amber,PMGSY geotagged panchayat HQ,0
+v329601,Fatehpura (Jhotwara),village,26.880155,75.567983,Jhotwara,PMGSY geotagged panchayat HQ,0
+v661275,Malikpura (Sambhar),village,27.203794,75.38491,Sambhar,PMGSY geotagged panchayat HQ,0
+v559898,Khora Shyamdas (Amber),village,27.087242,75.800333,Amber,PMGSY geotagged panchayat HQ,0
+v200918,Chandama Kalan (Phagi),village,26.507999,75.661766,Phagi,PMGSY geotagged panchayat HQ,0
+v757456,Nandri (Sambhar),village,27.12914,75.36142,Sambhar,PMGSY geotagged panchayat HQ,0
+v21738,Akhepura (Amber),village,27.023075,75.813045,Amber,PMGSY geotagged panchayat HQ,0
+v763884,Narsinghpura (Sanganer),village,26.862445,75.663703,Sanganer,PMGSY geotagged panchayat HQ,0
+v336866,Gainji (Dudu),village,26.665509,75.164953,Dudu,PMGSY geotagged panchayat HQ,0
+vet01,"Veterinary hospital, Khorabeesal (Amber)",veterinary,27.020854,75.700913,Amber,PMGSY geotagged facility,0
+vet02,"Veterinary hospital, Garota (Dudu)",veterinary,26.788343,75.41545,Dudu,PMGSY geotagged facility,0
+vet03,"Veterinary hospital, Boraj (Dudu)",veterinary,26.869578,75.446205,Dudu,PMGSY geotagged facility,0
+vet04,"Veterinary hospital, Goner (Sanganer)",veterinary,26.785128,75.911024,Sanganer,PMGSY geotagged facility,0
+vet05,"Veterinary hospital, Gohandi (Phagi)",veterinary,26.687775,75.591445,Phagi,PMGSY geotagged facility,0
+vet06,"Veterinary hospital, Mamana (Dudu)",veterinary,26.804572,75.050744,Dudu,PMGSY geotagged facility,0
+vet07,"Veterinary hospital, Chauru (Phagi)",veterinary,26.594538,75.448156,Phagi,PMGSY geotagged facility,0
+vet08,"Veterinary hospital, Kanwar Ka Bas (Jhotwara)",veterinary,26.96574,75.573661,Jhotwara,PMGSY geotagged facility,0
+vet09,"Veterinary hospital, Marwa (Dudu)",veterinary,26.796233,74.947199,Dudu,PMGSY geotagged facility,0
+vet10,"Veterinary hospital, Kudiyon Ka Bas (Sambhar)",veterinary,27.038977,75.496415,Sambhar,PMGSY geotagged facility,0
+vet11,"Veterinary hospital, Manda  Bhimsingh (Sambhar)",veterinary,27.068883,75.331188,Sambhar,PMGSY geotagged facility,0
+vet12,"Veterinary hospital, Mandawari (Phagi)",veterinary,26.559962,75.345074,Phagi,PMGSY geotagged facility,0
+vet13,"Veterinary hospital, Karansar (Sambhar)",veterinary,27.092143,75.45062,Sambhar,PMGSY geotagged facility,0
+vet14,"Veterinary hospital, Chonp (Amber)",veterinary,27.11102,75.821825,Amber,PMGSY geotagged facility,0
+vet15,"Veterinary hospital, Manpura Mancheri (Amber)",veterinary,27.193088,75.885719,Amber,PMGSY geotagged facility,0

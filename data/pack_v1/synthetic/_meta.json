@@ -1,0 +1,14 @@
+{
+ "seed": 42,
+ "month": 12,
+ "year": 2026,
+ "days": 30,
+ "crop_mix_from_real_arrivals": {
+  "wheat": 0.02,
+  "mustard": 0.031,
+  "bajra": 0.266,
+  "onion": 0.154,
+  "potato": 0.366,
+  "tomato": 0.162
+ }
+}

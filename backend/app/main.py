@@ -1,0 +1,655 @@
+"""RuralLoad AI backend (prototype).
+
+In-memory store loaded from data pack v2.1 (data/pack/: real PMGSY locations + synthetic bookings,
+all numbers from data/pack/reference/settings.json). PostGIS persistence comes later
+(see backend/db/schema.sql). Run from the repo root:
+    uv run uvicorn app.main:app --app-dir backend --reload
+"""
+from datetime import datetime, timezone
+from typing import Literal, Optional, Union
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+
+from optimizer import baselines, driver, pdptw
+from optimizer.core import build_instance
+from optimizer.pricing import cost_shares, return_loads_solo_cost, trip_money
+
+from .geo import plan_geojson
+from .orders import order_summary
+from .pack import DEMO_LABEL, MAX_DESTINATIONS, REAL_LABEL, check_pack, load_pack, public_user, shipment_record
+from .settings import animals, livestock_qtl, livestock_units, load_settings, num, vehicle_cost_rates
+
+app = FastAPI(title="RuralLoad AI", version="0.2.0")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+STATE = {"scenario": None, "plans": {}, "unavailable": {}, "cancelled": set(), "rejections": [], "next_id": 1,
+         "driver_trips": [],          # D1/D2/D3 trips a driver asked for (proposed -> accepted via /trips/{id}/accept)
+         "load_rejections": set(),    # (day, vehicle_id, shipment_id): load hidden for that vehicle, no penalty
+         "confirmed_orders": set()}   # orders whose shipper pressed Confirm on the quoted price (RULES rule 3)
+
+
+def scenario():
+    if STATE["scenario"] is None:
+        STATE["scenario"] = load_pack()
+    return STATE["scenario"]
+
+
+def settings():
+    return load_settings()
+
+
+def _next(prefix, width=5):
+    out = f"{prefix}{STATE['next_id']:0{width}d}"
+    STATE["next_id"] += 1
+    return out
+
+
+def plan_note():
+    r = scenario()["routing"]
+    return (f"Bookings, vehicles and trips are demo data (synthetic); locations are real PMGSY points. "
+            f"Distances use OSRM if OSRM_URL is set, else straight line x {r['road_factor']} at "
+            f"{r['speed_kmph']} km/h (settings.json). Costs: diesel / mileage + wear per km + driver time.")
+
+
+# ---------- schemas ----------
+class DropIn(BaseModel):
+    location_id: str
+    quantity_qtl: Optional[float] = Field(None, gt=0, description="Quintals unloaded here; leave out for an equal split")
+
+
+class ShipmentIn(BaseModel):
+    day: str = Field(examples=["2026-12-01"])
+    shipper_id: Optional[str] = Field(None, description="Seeded user id; their role is used instead of shipper_role")
+    shipper_role: Literal["farmer", "fpo", "merchant", "input_dealer"] = "farmer"
+    load_type: Literal["produce", "goods", "livestock"] = "produce"
+    pickup_id: str
+    destinations: list[Union[DropIn, str]] = Field(
+        default_factory=list, max_length=MAX_DESTINATIONS,
+        description="Ordered drops [{location_id, quantity_qtl}]: one (S2/S3) or 2-3 for multi-drop (S1). "
+                    "Give every quantity (they must add up to the total) or none (equal split, split_mode equal_default)")
+    drop_id: Optional[str] = Field(None, description="Single-drop shorthand for destinations=[{location_id: drop_id}]")
+    commodity: str = Field(description="Crop, goods type, or animal (cow, buffalo, goat, sheep) for livestock")
+    quantity_qtl: Optional[float] = Field(None, gt=0, description="Total. Not needed for livestock (heads x kg/head) "
+                                                                     "or when every drop has a quantity")
+    heads: int = Field(0, ge=0, description="Livestock only")
+    perishable: bool = False
+    ready_min: int = Field(ge=0, le=1440, description="Minutes after midnight")
+    deadline_min: int = Field(ge=0, le=1440)
+
+
+class VehicleIn(BaseModel):
+    driver_id: Optional[str] = None
+    type: Literal["tempo", "pickup", "small_truck", "tractor_trolley"]
+    home_id: str
+    capacity_qtl: Optional[float] = Field(None, gt=0, description="Default from settings.json for the type")
+    mileage_kmpl: Optional[float] = Field(None, gt=0, description="Default from settings.json for the type")
+    allows_livestock: bool = False
+    implements: list[str] = Field(default_factory=list, examples=[["plough", "seeder"]])
+    available_from_min: int = 300
+    available_to_min: int = 1260
+
+
+class RouteLoadsIn(BaseModel):
+    day: str = Field(examples=["2026-12-01"])
+    vehicle_id: str
+    from_id: str
+    to_id: str
+    depart_min: int = Field(ge=0, le=1440, description="Minutes after midnight")
+    used_capacity_qtl: float = Field(0, ge=0, description="0 = D1 (empty); > 0 = D3 (already loaded)")
+    max_detour_km: Optional[float] = Field(None, gt=0, description="Default from settings.json driver_modes")
+
+
+class OfferIn(RouteLoadsIn):
+    shipment_ids: list[str] = Field(min_length=1, description="The loads the driver wants (cards he tapped Accept on)")
+
+
+class LoadRejectIn(BaseModel):
+    vehicle_id: str
+    reason: Optional[str] = Field(None, max_length=200)
+
+
+class RejectIn(BaseModel):
+    reason: Optional[str] = Field(None, max_length=200, examples=["Vehicle busy"])
+
+
+# ---------- read endpoints ----------
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+@app.get("/locations")
+def locations(type: Optional[str] = None):
+    return [l for l in scenario()["locations"] if type is None or l["type"] == type]
+
+
+@app.get("/vehicles")
+def vehicles():
+    return scenario()["vehicles"]
+
+
+@app.get("/users")
+def users(role: Optional[str] = None):
+    return [public_user(u) for u in scenario()["users"] if role is None or u["role"] == role]
+
+
+@app.get("/users/{user_id}")
+def user(user_id: str):
+    u = next((u for u in scenario()["users"] if u["id"] == user_id), None)
+    if not u:
+        raise HTTPException(404, "User not found")
+    return public_user(u)
+
+
+@app.get("/shipments")
+def shipments(day: Optional[str] = None):
+    return [s for s in scenario()["shipments"] if day is None or s["day"] == day]
+
+
+@app.get("/orders")
+def orders(day: str):
+    """Bookings grouped by order (an FPO order split into lots shares one order_id), with prices
+    from the day's plan when there is one."""
+    plan = STATE["plans"].get(day)
+    ships = [s for s in scenario()["shipments"] if s["day"] == day and s["id"] not in STATE["cancelled"]]
+    return order_summary(plan["trips"] if plan else [], ships, plan["unserved_ids"] if plan else [])
+
+
+@app.get("/farm-jobs")
+def farm_jobs(status: Optional[str] = None):
+    return [j for j in scenario()["farm_jobs"] if status is None or j["status"] == status]
+
+
+@app.get("/settings")
+def get_settings():
+    """All reference values (prices, vehicle specs, yields, rates), each with a source or assumption flag."""
+    return settings()
+
+
+@app.get("/data/sources")
+def data_sources():
+    """What is real and what is demo data, plus the pack's own checks and an independent re-check."""
+    sc, s = scenario(), settings()
+    assumptions = sorted(k for k, v in s.items() if isinstance(v, dict) and v.get("assumption") is True) + sorted(
+        f"{k}.{kk}" for k, v in s.items() if isinstance(v, dict)
+        for kk, vv in v.items() if isinstance(vv, dict) and vv.get("assumption") is True)
+    return {
+        "pack": sc["source"],
+        "labels": {"real": REAL_LABEL, "demo": DEMO_LABEL},
+        "real": [
+            {"what": "Villages, mandis, collection centres, vet hospitals", "label": "Real (PMGSY)",
+             "count": sum(1 for l in sc["locations"] if l["source_label"] == "Real (PMGSY)")},
+            {"what": "Muhana Mandi point", "label": "Real (team-confirmed point)", "count": 1},
+            {"what": "Crop mix of the month", "label": "Real (CEDA)", "detail": sc["pack_meta"]},
+            {"what": "Fleet mix", "label": "Real (VAHAN) – registrations; the 50 % tractor share is an assumption"},
+            {"what": "Travel-time factor vs OSRM", "label": "Real (Delhivery) – upper bound, not applied yet (V5b)"},
+            {"what": "Diesel price, vehicle specs, yields, farm-work rates", "label": "Real (sources in /settings)"},
+        ],
+        "demo": [{"what": w, "label": DEMO_LABEL, "count": n} for w, n in [
+            ("Users", len(sc["users"])), ("Vehicles", len(sc["vehicles"])), ("Shipments", len(sc["shipments"])),
+            ("Farm jobs", len(sc["farm_jobs"])), ("Ratings", sc["ratings_count"])]],
+        "assumptions_in_settings": assumptions,
+        "pack_checks": sc["pack_checks"],
+        "independent_checks": check_pack(sc),
+    }
+
+
+# ---------- create ----------
+def _user_role(body):
+    if not body.shipper_id:
+        return body.shipper_role
+    u = next((u for u in scenario()["users"] if u["id"] == body.shipper_id), None)
+    if not u:
+        raise HTTPException(400, f"Unknown shipper {body.shipper_id}")
+    if u["role"] == "driver":
+        raise HTTPException(400, "Drivers cannot book shipments")
+    return u["role"]
+
+
+def _lots(total, lot_max):
+    lots = []
+    while total > 1e-9:
+        lots.append(round(min(total, lot_max), 1))
+        total = round(total - lots[-1], 1)
+    return lots
+
+
+@app.post("/shipments", status_code=201)
+def create_shipment(body: ShipmentIn):
+    """Book one order: single drop (S2), multi-drop (S1, 2-3 destinations in one trip), merchant goods
+    (S3) or livestock (heads; space checked in livestock units). An order bigger than one lot is
+    split into lots that share its order_id (FPO lots per settings.json)."""
+    sc, s = scenario(), settings()
+    ids = {l["id"] for l in sc["locations"]}
+    drops = [d if isinstance(d, DropIn) else DropIn(location_id=d) for d in body.destinations] \
+        or ([DropIn(location_id=body.drop_id)] if body.drop_id else [])
+    dests = [d.location_id for d in drops]
+    drop_qty = [d.quantity_qtl for d in drops]
+    if not dests:
+        raise HTTPException(400, "Give destinations (or drop_id)")
+    if body.pickup_id not in ids or any(d not in ids for d in dests):
+        raise HTTPException(400, "Unknown pickup or drop location")
+    if len(set(dests)) != len(dests) or body.pickup_id in dests:
+        raise HTTPException(400, "Destinations must be different from each other and from the pickup")
+    if body.deadline_min <= body.ready_min:
+        raise HTTPException(400, "Deadline must be after ready time")
+    role = _user_role(body)
+    fleet = sc["vehicles"]
+
+    if body.load_type == "livestock":
+        if body.commodity not in animals(s) or body.heads <= 0:
+            raise HTTPException(400, f"Livestock needs an animal ({', '.join(sorted(animals(s)))}) and heads > 0")
+        if len(dests) > 1:
+            raise HTTPException(400, "Livestock goes to one destination")
+        qty = livestock_qtl(body.commodity, body.heads, s)
+        units = livestock_units(body.commodity, body.heads, s)
+        if not any(v["allows_livestock"] and v["max_livestock_units"] >= units and v["capacity_qtl"] >= qty for v in fleet):
+            biggest = max((v["max_livestock_units"] for v in fleet if v["allows_livestock"]), default=0)
+            raise HTTPException(400, f"No vehicle can carry {body.heads} {body.commodity} ({units} livestock units; "
+                                     f"largest livestock vehicle takes {biggest}). Split into smaller groups.")
+        lots = [qty]
+    else:
+        if body.heads:
+            raise HTTPException(400, "heads is only for livestock")
+        given = [q for q in drop_qty if q is not None]
+        if given and len(given) != len(drop_qty):
+            raise HTTPException(400, "Give a quantity for every destination, or for none (equal split)")
+        if given and body.quantity_qtl is not None and abs(sum(given) - body.quantity_qtl) > 0.05:
+            raise HTTPException(400, f"Drop quantities add up to {round(sum(given), 1)} qtl, "
+                                     f"not the order's {body.quantity_qtl} qtl")
+        qty = body.quantity_qtl if body.quantity_qtl is not None else (round(sum(given), 1) if given else None)
+        if qty is None:
+            raise HTTPException(400, "quantity_qtl is required")
+        lot_max = num(s["fpo_lot_max_qtl"]) if role == "fpo" else max(v["capacity_qtl"] for v in fleet)
+        lots = _lots(qty, lot_max)
+    per_drop = drop_qty if body.load_type != "livestock" and None not in drop_qty and len(dests) > 1 else None
+
+    order_id = _next("uord")
+    out = []
+    for q in lots:
+        row = {"id": _next("u"), "order_id": order_id, "day": body.day, "shipper_id": body.shipper_id,
+               "shipper_role": role, "load_type": body.load_type, "commodity": body.commodity, "quantity_qtl": q,
+               "heads": body.heads, "pickup_id": body.pickup_id, "destinations": dests,
+               "perishable": int(body.perishable or body.load_type == "livestock"),
+               "ready_min": body.ready_min, "deadline_min": body.deadline_min, "is_synthetic": 0}
+        if per_drop:   # each lot carries the same split as the order
+            row["drop_quantities_qtl"] = [round(d * q / qty, 2) for d in per_drop]
+        rec = shipment_record(row, s)
+        sc["shipments"].append(rec)
+        out.append(rec)
+    return {"order_id": order_id, "lots": len(out), "quantity_qtl": round(qty, 1), "shipments": out}
+
+
+@app.post("/vehicles", status_code=201)
+def create_vehicle(body: VehicleIn):
+    sc, s = scenario(), settings()
+    if body.home_id not in {l["id"] for l in sc["locations"]}:
+        raise HTTPException(400, "Unknown home location")
+    spec = s["vehicles"][body.type]
+    units = s["vehicle_livestock_units"].get(body.type, 0) if body.allows_livestock else 0
+    if body.allows_livestock and not units:
+        raise HTTPException(400, f"A {body.type} is not set up for livestock (settings.json vehicle_livestock_units)")
+    kmpl = body.mileage_kmpl or spec["mileage_kmpl"]
+    v = {"id": _next("uveh", 4), "driver_id": body.driver_id, "owner": body.driver_id or "new owner",
+         "type": body.type, "example_model": spec["example"],
+         "capacity_qtl": body.capacity_qtl or spec["capacity_qtl"], "mileage_kmpl": kmpl, "fuel": spec["fuel"],
+         "home_id": body.home_id, "available_from_min": body.available_from_min,
+         "available_to_min": body.available_to_min, "allows_livestock": body.allows_livestock,
+         "max_livestock_units": float(units), "implements": body.implements, "rating_avg": None,
+         "driver_hours_today": 0.0, "is_synthetic": False, "origin": "user", "source_label": "User entry",
+         } | vehicle_cost_rates(body.type, kmpl, None, s)
+    sc["vehicles"].append(v)
+    return v
+
+
+# ---------- driver modes ----------
+def _driver_taken(day):
+    """Loads and vehicles on accepted driver-mode trips of the day."""
+    acc = [t for t in STATE["driver_trips"] if t["day"] == day and t["status"] == "accepted"]
+    return {sid for t in acc for sid in t["shipment_ids"]}, {t["vehicle_id"] for t in acc}
+
+
+def _open_ids(day, vehicle_id=None):
+    """Loads still looking for a vehicle: not cancelled, not on an accepted trip (plan or driver mode),
+    and not rejected by this vehicle."""
+    plan = STATE["plans"].get(day)
+    taken = {sid for t in plan["trips"] if t["status"] == "accepted" for sid in t["shipment_ids"]} if plan else set()
+    taken |= _driver_taken(day)[0]
+    hidden = {sid for d, v, sid in STATE["load_rejections"] if d == day and v == vehicle_id}
+    return [s["id"] for s in scenario()["shipments"]
+            if s["day"] == day and s["id"] not in STATE["cancelled"] and s["id"] not in taken and s["id"] not in hidden]
+
+
+def _accepted_trip(day, vehicle_id, from_id, to_id):
+    """The vehicle's accepted driver-mode trip on this same A -> B, if any (new loads join it)."""
+    return next((t for t in reversed(STATE["driver_trips"]) if t["day"] == day and t["vehicle_id"] == vehicle_id
+                 and t["status"] == "accepted" and t["from_id"] == from_id and t["to_id"] == to_id), None)
+
+
+def _with_rating(loads):
+    """Add the shipper's rating (demo ratings.csv) to load cards; no names or phones."""
+    ships = {s["id"]: s for s in scenario()["shipments"]}
+    users = {u["id"]: u for u in scenario()["users"]}
+    for x in loads:
+        u = users.get(ships.get(x["shipment_id"], {}).get("shipper_id"))
+        x["shipper_rating_avg"] = u.get("rating_avg") if u else None
+        x["shipper_rating_count"] = u.get("rating_count", 0) if u else 0
+    return loads
+
+
+def _vehicle(vehicle_id):
+    v = next((v for v in scenario()["vehicles"] if v["id"] == vehicle_id), None)
+    if not v:
+        raise HTTPException(404, "Vehicle not found")
+    return v
+
+
+@app.post("/driver/route-loads")
+def driver_route_loads(body: RouteLoadsIn):
+    """D1 (going from A to B, empty) or D3 (already loaded, used_capacity_qtl > 0): loads on the way."""
+    v = _vehicle(body.vehicle_id)
+    ids = {l["id"] for l in scenario()["locations"]}
+    if body.from_id not in ids or body.to_id not in ids or body.from_id == body.to_id:
+        raise HTTPException(400, "from_id and to_id must be two different known locations")
+    if body.used_capacity_qtl >= v["capacity_qtl"]:
+        raise HTTPException(400, f"No free space: vehicle takes {v['capacity_qtl']} qtl")
+    detour = body.max_detour_km or num(settings()["driver_modes"]["max_detour_km"])
+    out = driver.route_loads(scenario(), body.day, v["id"], body.from_id, body.to_id, body.depart_min,
+                             _open_ids(body.day, v["id"]), body.used_capacity_qtl, detour,
+                             accepted=_accepted_trip(body.day, v["id"], body.from_id, body.to_id))
+    _with_rating(out["loads"])
+    _with_rating(out["alternatives"])
+    return out | {"source_label": DEMO_LABEL}
+
+
+@app.post("/driver/offers", status_code=201)
+def driver_offer(body: OfferIn):
+    """Turn the loads a driver tapped Accept (or Accept all) on into ONE PROPOSED trip (RULES rule 2); the app
+    then calls POST /trips/{id}/accept. The route is re-solved with just these loads (from_id -> to_id). If the
+    vehicle already has an accepted trip on this A -> B, the new trip carries those loads too (same agreed
+    prices) and replaces it when accepted."""
+    v = _vehicle(body.vehicle_id)
+    open_ids = set(_open_ids(body.day, v["id"]))
+    missing = [sid for sid in body.shipment_ids if sid not in open_ids]
+    if missing:
+        raise HTTPException(409, f"No longer available: {', '.join(missing)}")
+    if body.from_id == body.to_id:
+        raise HTTPException(400, "from_id and to_id must differ")
+    prev = _accepted_trip(body.day, v["id"], body.from_id, body.to_id)
+    res = driver.route_loads(scenario(), body.day, v["id"], body.from_id, body.to_id, body.depart_min,
+                             body.shipment_ids, body.used_capacity_qtl, max_detour_km=1000, accepted=prev)
+    got = {l["shipment_id"] for l in res["loads"]}
+    want = set(body.shipment_ids) | set(prev["shipment_ids"] if prev else [])
+    if got != want:
+        raise HTTPException(409, "These loads don't fit together on this trip (time window or space): "
+                                 + ", ".join(sorted(want - got)))
+    trip = {"id": _next("drv"), "day": body.day, "vehicle_id": v["id"], "status": "proposed", "mode": res["mode"],
+            "from_id": body.from_id, "to_id": body.to_id, "shipment_ids": [l["shipment_id"] for l in res["loads"]],
+            "stops": res["stops"], "km": res["km"], "extra_km": res["extra_km"], "driving_min": res["driving_min"],
+            "cost_rs": res["trip_cost_rs"], "earnings_rs": res["earnings_rs"], "price_shares": res["price_shares"],
+            "polyline": res["polyline"], "replaces": prev["id"] if prev else None, "source_label": DEMO_LABEL}
+    STATE["driver_trips"].append(trip)
+    return trip
+
+
+@app.post("/loads/{shipment_id}/reject")
+def reject_load(shipment_id: str, body: LoadRejectIn):
+    """A driver says no to one load card: logged in /rejections, hidden for that vehicle for the day,
+    no penalty and no re-plan (the load stays open for other drivers)."""
+    s = next((s for s in scenario()["shipments"] if s["id"] == shipment_id), None)
+    if not s:
+        raise HTTPException(404, "Load not found")
+    v = _vehicle(body.vehicle_id)
+    reason = body.reason.strip() if body.reason and body.reason.strip() else None
+    STATE["load_rejections"].add((s["day"], v["id"], shipment_id))
+    entry = {"day": s["day"], "trip_id": None, "shipment_id": shipment_id, "vehicle_id": v["id"],
+             "shipment_ids": [shipment_id], "by_role": "driver", "kind": "load", "reason": reason, "penalty": None,
+             "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    STATE["rejections"].append(entry)
+    return entry
+
+
+@app.get("/driver/nearby-loads")
+def driver_nearby_loads(vehicle_id: str, day: str, radius_km: float = 25, from_id: Optional[str] = None):
+    """D2: open loads this vehicle may carry near where it is (`from_id`, default its home), best
+    earnings per km first. Earnings = D1-style price from that position, not the solo price."""
+    v = _vehicle(vehicle_id)
+    if from_id and from_id not in {l["id"] for l in scenario()["locations"]}:
+        raise HTTPException(400, "Unknown from_id")
+    return _with_rating(driver.nearby_loads(scenario(), day, v["id"], radius_km, _open_ids(day, v["id"]), from_id))
+
+
+# ---------- planning ----------
+def _active_ids(day):
+    sc = scenario()
+    d_ships, d_vehs = _driver_taken(day)   # loads and vehicles committed in driver modes are not re-planned
+    veh = [v["id"] for v in sc["vehicles"] if v["id"] not in STATE["unavailable"].get(day, set()) and v["id"] not in d_vehs]
+    ship = [s["id"] for s in sc["shipments"] if s["day"] == day and s["id"] not in STATE["cancelled"]
+            and s["id"] not in d_ships]
+    return veh, ship
+
+
+def _run(day, method, time_limit, fixed_by_id=None, without_return_loads=False):
+    veh_ids, ship_ids = _active_ids(day)
+    if without_return_loads:
+        goods = {s["id"] for s in scenario()["shipments"] if s["load_type"] == "goods"}
+        ship_ids = [sid for sid in ship_ids if sid not in goods]
+    inst = build_instance(scenario(), day, set(veh_ids), set(ship_ids))
+    if not inst.shipments:
+        raise HTTPException(404, f"No shipments on {day}")
+    if method == "ortools":
+        fixed = None
+        if fixed_by_id:
+            vidx = {v["id"]: i for i, v in enumerate(inst.vehicles)}
+            fixed = {k: vidx[fixed_by_id[s["id"]]] for k, s in enumerate(inst.shipments)
+                     if s["id"] in fixed_by_id and fixed_by_id[s["id"]] in vidx}
+        routes, unserved, metrics = pdptw.solve(inst, time_limit_s=time_limit, fixed=fixed)
+    elif method == "fcfs":
+        routes, unserved, metrics = baselines.fcfs(inst)
+    else:
+        routes, unserved, metrics = baselines.solo(inst)
+    return inst, routes, unserved, metrics
+
+
+def _trip(inst, r, share_method, status="proposed"):
+    return {"id": _next("t"), "vehicle_id": r["vehicle_id"], "status": status,
+            "shipment_ids": [inst.shipments[k]["id"] for k in r["shipments"]],
+            "stops": r["stops"], "km": round(r["km"], 1), "empty_km": round(r["empty_km"], 1),
+            "driving_min": round(r["drive_min"]), "cost_rs": round(r["cost"]),
+            "price_shares": (ps := cost_shares(inst, r, share_method)), "money": trip_money(ps)}
+
+
+def _plan(day, method, inst, routes, unserved, metrics, share_method="distance_weighted", trips=None, **extra):
+    trips = trips if trips is not None else [_trip(inst, r, share_method) for r in routes]
+    unserved_ids = [inst.shipments[k]["id"] for k in unserved]
+    return {"day": day, "method": method, "metrics": metrics, "trips": trips, "unserved_ids": unserved_ids,
+            "orders": order_summary(trips, inst.shipments, unserved_ids), "note": plan_note(),
+            "source_label": DEMO_LABEL} | extra
+
+
+@app.post("/plans/{day}")
+def make_plan(day: str, method: Literal["ortools", "fcfs", "solo"] = "ortools", time_limit: int = 10,
+              share_method: Literal["distance_weighted", "marginal", "equal"] = "distance_weighted"):
+    inst, routes, unserved, metrics = _run(day, method, time_limit)
+    plan = _plan(day, method, inst, routes, unserved, metrics, share_method)
+    STATE["plans"][day] = plan
+    return plan
+
+
+@app.get("/plans/{day}")
+def get_plan(day: str):
+    if day not in STATE["plans"]:
+        raise HTTPException(404, "No plan yet; POST /plans/{day} first")
+    return STATE["plans"][day]
+
+
+@app.get("/plans/{day}/geojson")
+def get_plan_geojson(day: str):
+    """Trips as map lines (loaded / return / empty legs) plus the locations they touch."""
+    return plan_geojson(get_plan(day), scenario())
+
+
+@app.get("/compare/{day}")
+def compare(day: str, time_limit: int = 10):
+    """Solo vs FCFS vs OR-Tools, plus OR-Tools without return loads to measure what they save."""
+    rows = [_run(day, m, time_limit)[3] for m in ("solo", "fcfs", "ortools")]
+    solo_rs = return_loads_solo_cost(_run(day, "solo", time_limit)[0])
+    no_ret = _run(day, "ortools", time_limit, without_return_loads=True)[3] | {"method": "ortools_no_return_loads"}
+    with_ret = rows[-1]
+    rows[-1] = with_ret | {"return_load_effect": {
+        "empty_km_without_return_loads": no_ret["empty_km"],
+        "empty_km_with_return_loads": with_ret["empty_km"],
+        "empty_km_saved": round(no_ret["empty_km"] - with_ret["empty_km"], 1),
+        "extra_total_km": round(with_ret["total_km"] - no_ret["total_km"], 1),
+        "extra_cost_rs": with_ret["total_cost_rs"] - no_ret["total_cost_rs"],
+        "separate_trips_cost_rs": round(solo_rs),
+        "saved_vs_separate_trips_rs": round(solo_rs) - (with_ret["total_cost_rs"] - no_ret["total_cost_rs"]),
+        "return_loads_served": with_ret["return_loads_served"]}}
+    return rows + [no_ret]
+
+
+def _find_trip(trip_id):
+    for plan in STATE["plans"].values():
+        for t in plan["trips"]:
+            if t["id"] == trip_id:
+                return plan, t
+    for t in STATE["driver_trips"]:
+        if t["id"] == trip_id:
+            return None, t
+    raise HTTPException(404, "Trip not found")
+
+
+@app.post("/trips/{trip_id}/accept")
+def accept_trip(trip_id: str):
+    """Transporters take loads by choice: a trip goes live only after this call."""
+    _, t = _find_trip(trip_id)
+    if t["status"] != "proposed":
+        raise HTTPException(409, f"Trip is {t['status']}")
+    t["status"] = "accepted"
+    if t.get("replaces"):   # driver added loads to his accepted trip: the old one is folded into this one
+        _find_trip(t["replaces"])[1]["status"] = "replaced"
+    return t
+
+
+@app.post("/trips/{trip_id}/reject")
+def reject_trip(trip_id: str, body: Optional[RejectIn] = None):
+    """The vehicle is excluded for the day and the other loads are re-planned (SECURITY.md §5).
+    Only a proposed trip can be rejected; an accepted one is a commitment. Logged in /rejections."""
+    plan, t = _find_trip(trip_id)
+    if t["status"] != "proposed":
+        raise HTTPException(409, f"Trip is {t['status']}")
+    t["status"] = "rejected"
+    if plan is None:   # a driver-mode trip the driver asked for himself: nothing to re-plan
+        return {"rejected_trip_id": trip_id, "rejected_vehicle_id": t["vehicle_id"]}
+    STATE["unavailable"].setdefault(plan["day"], set()).add(t["vehicle_id"])
+    reason = body.reason.strip() if body and body.reason and body.reason.strip() else None
+    STATE["rejections"].append({"day": plan["day"], "trip_id": trip_id, "vehicle_id": t["vehicle_id"],
+                                "shipment_ids": t["shipment_ids"], "by_role": "driver", "reason": reason,
+                                "at": datetime.now(timezone.utc).isoformat(timespec="seconds")})
+    out = _replan(plan["day"], reason=f"{t['vehicle_id']} rejected trip {trip_id}" + (f" ({reason})" if reason else ""))
+    return out | {"rejected_trip_id": trip_id, "rejected_vehicle_id": t["vehicle_id"]}
+
+
+@app.get("/rejections")
+def rejections(day: Optional[str] = None):
+    return [r for r in STATE["rejections"] if day is None or r["day"] == day]
+
+
+@app.post("/vehicles/{vehicle_id}/unavailable")
+def vehicle_unavailable(vehicle_id: str, day: str):
+    STATE["unavailable"].setdefault(day, set()).add(vehicle_id)
+    return _replan(day, reason=f"{vehicle_id} unavailable")
+
+
+def _order_lots(order_id):
+    lots = [s for s in scenario()["shipments"] if s["order_id"] == order_id and s["id"] not in STATE["cancelled"]]
+    if not lots:
+        raise HTTPException(404, "Order not found")
+    return lots
+
+
+def _order_view(order_id, day):
+    plan = STATE["plans"][day]
+    o = plan["orders"].get(order_id)
+    if o is None:
+        raise HTTPException(409, "Order not planned yet: get a quote first")
+    ids = {lot["shipment_id"] for lot in o["lots"]}
+    trips = [t for t in plan["trips"] if ids & set(t["shipment_ids"])]
+    return {"order": o, "trips": trips, "breakdown": {sid: t["price_shares"][sid] for t in trips
+                                                      for sid in t["shipment_ids"] if sid in ids},
+            "confirmed": order_id in STATE["confirmed_orders"], "source_label": DEMO_LABEL}
+
+
+@app.post("/orders/{order_id}/quote")
+def quote_order(order_id: str):
+    """Plan a new booking into its day (keeping accepted trips) and return its price, breakdown and
+    matched trip(s). Nothing is binding until POST /orders/{id}/confirm (RULES rule 3)."""
+    day = _order_lots(order_id)[0]["day"]
+    if day in STATE["plans"]:
+        _replan(day, reason=f"new order {order_id}")
+    else:
+        make_plan(day)
+    return _order_view(order_id, day)
+
+
+@app.post("/orders/{order_id}/confirm")
+def confirm_order(order_id: str):
+    """The shipper accepts the quoted price (explicit button, RULES rule 3)."""
+    day = _order_lots(order_id)[0]["day"]
+    if day not in STATE["plans"]:
+        raise HTTPException(409, "Get a quote first")
+    view = _order_view(order_id, day)
+    if view["order"]["lots_planned"] < len(view["order"]["lots"]):
+        raise HTTPException(409, "No vehicle found for every lot yet; the price is not final")
+    STATE["confirmed_orders"].add(order_id)
+    return view | {"confirmed": True}
+
+
+@app.post("/orders/{order_id}/cancel")
+def cancel_order(order_id: str):
+    """Cancel every lot of an order (e.g. the shipper does not confirm the quote)."""
+    lots = _order_lots(order_id)
+    for s in lots:
+        STATE["cancelled"].add(s["id"])
+    STATE["confirmed_orders"].discard(order_id)
+    day = lots[0]["day"]
+    if day in STATE["plans"]:
+        _replan(day, reason=f"order {order_id} cancelled")
+    return {"cancelled": order_id, "shipment_ids": [s["id"] for s in lots]}
+
+
+@app.post("/shipments/{shipment_id}/cancel")
+def cancel_shipment(shipment_id: str):
+    s = next((s for s in scenario()["shipments"] if s["id"] == shipment_id), None)
+    if not s:
+        raise HTTPException(404, "Shipment not found")
+    STATE["cancelled"].add(shipment_id)
+    return _replan(s["day"], reason=f"shipment {shipment_id} cancelled") if s["day"] in STATE["plans"] \
+        else {"cancelled": shipment_id}
+
+
+def _replan(day, reason):
+    """Keep accepted trips on still-available vehicles; re-plan the rest.
+    Changed trips go back to 'proposed' for the transporter and shippers to confirm."""
+    old = STATE["plans"].get(day)
+    if not old:
+        raise HTTPException(404, "No plan for that day")
+    unavailable = STATE["unavailable"].get(day, set())
+    fixed, kept_sets = {}, {}
+    for t in old["trips"]:
+        if t["status"] == "accepted" and t["vehicle_id"] not in unavailable:
+            live = [sid for sid in t["shipment_ids"] if sid not in STATE["cancelled"]]
+            for sid in live:
+                fixed[sid] = t["vehicle_id"]
+            kept_sets[t["vehicle_id"]] = set(live)
+    inst, routes, unserved, metrics = _run(day, "ortools", 10, fixed_by_id=fixed)
+    trips = []
+    for r in routes:
+        same = kept_sets.get(r["vehicle_id"]) == {inst.shipments[k]["id"] for k in r["shipments"]}
+        trips.append(_trip(inst, r, "distance_weighted", status="accepted" if same else "proposed"))
+    plan = _plan(day, "ortools", inst, routes, unserved, metrics, trips=trips, replanned_because=reason,
+                 needs_confirmation=[t["id"] for t in trips if t["status"] == "proposed"])
+    STATE["plans"][day] = plan
+    return plan

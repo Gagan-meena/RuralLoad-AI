@@ -1,0 +1,94 @@
+{
+ "data": [
+  "data/raw/ceda_api/jaipur_*_quantity.csv"
+ ],
+ "level": "district",
+ "horizon_weeks": 1,
+ "test_weeks": 52,
+ "test_period": [
+  "2024-11-10",
+  "2025-11-02"
+ ],
+ "train_rows": 5694,
+ "test_rows": 258,
+ "device": "cpu",
+ "best_iteration": 102,
+ "mae_tonnes_per_week": {
+  "xgboost": 399.93,
+  "moving_average_4w": 426.54,
+  "same_week_last_year": 759.59
+ },
+ "wape": {
+  "xgboost": 0.4149,
+  "moving_average_4w": 0.4425,
+  "same_week_last_year": 0.7881
+ },
+ "use_in_app": true,
+ "per_commodity": {
+  "Bajra (Pearl Millet/Cumbu)": {
+   "wape": {
+    "xgboost": 0.413,
+    "moving_average_4w": 0.675,
+    "same_week_last_year": 1.187
+   },
+   "use": "xgboost",
+   "test_weeks": 43
+  },
+  "Mustard": {
+   "wape": {
+    "xgboost": 0.337,
+    "moving_average_4w": 0.465,
+    "same_week_last_year": 0.545
+   },
+   "use": "xgboost",
+   "test_weeks": 43
+  },
+  "Onion": {
+   "wape": {
+    "xgboost": 0.493,
+    "moving_average_4w": 0.425,
+    "same_week_last_year": 0.785
+   },
+   "use": "moving_average_4w",
+   "test_weeks": 43
+  },
+  "Potato": {
+   "wape": {
+    "xgboost": 0.408,
+    "moving_average_4w": 0.379,
+    "same_week_last_year": 0.75
+   },
+   "use": "moving_average_4w",
+   "test_weeks": 43
+  },
+  "Tomato": {
+   "wape": {
+    "xgboost": 0.397,
+    "moving_average_4w": 0.359,
+    "same_week_last_year": 0.813
+   },
+   "use": "moving_average_4w",
+   "test_weeks": 43
+  },
+  "Wheat": {
+   "wape": {
+    "xgboost": 0.34,
+    "moving_average_4w": 0.513,
+    "same_week_last_year": 0.612
+   },
+   "use": "xgboost",
+   "test_weeks": 43
+  }
+ },
+ "mandis": [
+  "All markets"
+ ],
+ "commodities": [
+  "Bajra (Pearl Millet/Cumbu)",
+  "Mustard",
+  "Onion",
+  "Potato",
+  "Tomato",
+  "Wheat"
+ ]
+}

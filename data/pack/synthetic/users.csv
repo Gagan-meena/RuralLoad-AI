@@ -1,0 +1,120 @@
+id,role,name,village_id,land_acres,verification_type,verification_value,verified,language,phone,is_synthetic
+f001,farmer,Ramesh Meena,v1021142,1.0,farmer_id,051834738298,1,hi,9360916298,1
+f002,farmer,Rajendra Sharma,v195350,1.8,farmer_id,566701065134,1,hi,9304235259,1
+f003,farmer,Madanlal Choudhary,v112341,1.1,farmer_id,317810801327,1,hi,9621453189,1
+f004,farmer,Rajendra Saini,v200918,0.6,farmer_id,606474687235,1,hi,9333754555,1
+f005,farmer,Suresh Bairwa,v698416,2.0,farmer_id,009788208122,1,hi,9738914080,1
+f006,farmer,Mahesh Saini,v669359,2.3,farmer_id,399091699855,1,hi,9319321646,1
+f007,farmer,Sita Saini,v974191,1.8,farmer_id,475107991184,1,hi,9643189555,1
+f008,farmer,Shankar Gurjar,v336866,0.6,farmer_id,354278498085,1,hi,9812308209,1
+f009,farmer,Govind Gurjar,v974191,0.7,farmer_id,824493534875,1,hi,9154544899,1
+f010,farmer,Mahesh Sharma,v661275,0.5,farmer_id,242786801129,1,hi,9138684919,1
+f011,farmer,Kamla Bairwa,v566474,0.8,farmer_id,450533158693,1,hi,9354194771,1
+f012,farmer,Kailash Gurjar,v757456,0.9,farmer_id,563421607338,1,hi,9475442872,1
+f013,farmer,Ramdayal Saini,v36890,0.9,farmer_id,541458685015,1,hi,9291735734,1
+f014,farmer,Radheshyam Kumawat,v361238,1.4,farmer_id,569816934061,1,hi,9658260221,1
+f015,farmer,Madanlal Saini,v786905,2.4,farmer_id,595148465640,0,hi,9695295870,1
+f016,farmer,Mohan Saini,v611043,3.4,farmer_id,299468044366,1,hi,9599277266,1
+f017,farmer,Prakash Choudhary,v136195,1.4,farmer_id,214895134333,1,hi,9126226563,1
+f018,farmer,Suresh Saini,v712481,2.0,farmer_id,769367632017,1,hi,9334978881,1
+f019,farmer,Kailash Mali,v211409,1.0,farmer_id,172788957987,1,hi,9991816852,1
+f020,farmer,Madanlal Choudhary,v21738,2.2,farmer_id,743487347144,1,hi,9391751878,1
+f021,farmer,Sita Yadav,v21738,0.8,farmer_id,362316658761,1,hi,9322086735,1
+f022,farmer,Gopal Sharma,v21738,4.9,farmer_id,096705466884,1,hi,9624232414,1
+f023,farmer,Bhagirath Kumawat,v310023,1.3,farmer_id,627298069902,1,hi,9790147183,1
+f024,farmer,Gopal Gurjar,v200918,0.6,farmer_id,653755646418,1,hi,9120812641,1
+f025,farmer,Madanlal Jat,v112481,0.6,farmer_id,003309232714,1,hi,9599326438,1
+f026,farmer,Shankar Yadav,v137934,2.4,farmer_id,124190496632,1,hi,9735760237,1
+f027,farmer,Bhagirath Meena,v965942,4.6,farmer_id,919058651851,1,hi,9551034639,1
+f028,farmer,Rajendra Meena,v310023,17.7,farmer_id,726284987765,1,hi,9446071904,1
+f029,farmer,Bhagirath Meena,v974347,9.9,farmer_id,799650752736,1,hi,9956665975,1
+f030,farmer,Shankar Yadav,v974347,19.0,farmer_id,480831367830,0,hi,9841536135,1
+f031,farmer,Rajendra Choudhary,v470969,2.7,farmer_id,363495788569,1,hi,9455184454,1
+f032,farmer,Kamla Choudhary,v974347,1.0,farmer_id,351823374985,1,hi,9207939087,1
+f033,farmer,Hanuman Kumawat,v36890,1.1,farmer_id,824008427105,1,hi,9604011128,1
+f034,farmer,Rajendra Choudhary,v987783,0.6,farmer_id,711671902295,1,hi,9191462297,1
+f035,farmer,Bhagirath Meena,v566474,4.0,farmer_id,938677496491,1,hi,9754586204,1
+f036,farmer,Govind Saini,v398779,1.8,farmer_id,232812067975,1,hi,9135046782,1
+f037,farmer,Bhagirath Kumawat,v1021142,2.2,farmer_id,134936183243,1,hi,9176675731,1
+f038,farmer,Suresh Gurjar,v343949,2.0,farmer_id,947174648878,1,hi,9186373782,1
+f039,farmer,Laxman Jat,v757456,1.1,farmer_id,401399049028,1,hi,9657233178,1
+f040,farmer,Prakash Kumawat,v446969,13.7,farmer_id,717565512568,1,hi,9409471503,1
+f041,farmer,Santosh Mali,v361238,1.1,farmer_id,516808760386,1,hi,9768548027,1
+f042,farmer,Rajendra Choudhary,v757897,1.0,farmer_id,247710932481,1,hi,9692975437,1
+f043,farmer,Gopal Meena,v36890,23.3,farmer_id,712748467738,1,hi,9691916368,1
+f044,farmer,Mohan Sharma,v195350,15.2,farmer_id,214658404498,1,hi,9259553112,1
+f045,farmer,Prakash Mali,v712481,1.6,farmer_id,867533963600,0,hi,9441639230,1
+f046,farmer,Rajendra Sharma,v118446,20.8,farmer_id,270289517188,1,hi,9116479358,1
+f047,farmer,Mohan Sharma,v200918,2.9,farmer_id,745961586579,1,hi,9138546365,1
+f048,farmer,Laxman Meena,v41139,2.3,farmer_id,316117240051,1,hi,9415001254,1
+f049,farmer,Kamla Yadav,v310023,1.6,farmer_id,922219693793,1,hi,9349310440,1
+f050,farmer,Prakash Kumawat,v211409,0.5,farmer_id,748217594648,1,hi,9424400672,1
+f051,farmer,Hanuman Sharma,v559898,1.0,farmer_id,959440640908,1,hi,9994253959,1
+f052,farmer,Ramdayal Saini,v349397,3.0,farmer_id,394210470953,1,hi,9196779973,1
+f053,farmer,Ramdayal Yadav,v698416,0.9,farmer_id,858842474518,1,hi,9180852074,1
+f054,farmer,Mohan Saini,v200918,4.2,farmer_id,685160481755,1,hi,9727666622,1
+f055,farmer,Santosh Yadav,v230164,3.7,farmer_id,985931746121,1,hi,9139956218,1
+f056,farmer,Ramdayal Choudhary,v270592,2.3,farmer_id,267586926177,1,hi,9400368694,1
+f057,farmer,Suresh Yadav,v144227,2.4,farmer_id,515850643172,1,hi,9811642514,1
+f058,farmer,Hanuman Bairwa,v160648,1.2,farmer_id,293183933521,1,hi,9397721596,1
+f059,farmer,Mohan Gurjar,v138655,0.8,farmer_id,020539502403,1,hi,9896413702,1
+f060,farmer,Gopal Mali,v270592,3.7,farmer_id,589178390840,0,hi,9591819409,1
+fpo1,fpo,Annadata FPO 1,v160648,336,fpo_registration,FPO-RJ-8847,1,hi,9531233244,1
+fpo2,fpo,Krishak FPO 2,v136195,365,fpo_registration,FPO-RJ-8267,1,hi,9178910051,1
+fpo3,fpo,Kisan FPO 3,v621513,665,fpo_registration,FPO-RJ-2076,1,hi,9235497187,1
+m01,merchant,Shankar Bairwa Traders,mandi-dudu-10,,gstin,08SRWKM9847Q7Z6,1,hi,9951580447,1
+m02,merchant,Govind Mali Traders,mandi-amber-11,,gstin,08GNOHN5766X2ZK,1,hi,9558234365,1
+m03,merchant,Sita Kumawat Traders,mandi-amber-5,,gstin,08EVPCC1161X6Z8,1,hi,9697398528,1
+m04,merchant,Suresh Bairwa Traders,mandi-dudu-8,,gstin,08RKVDN5604T5ZM,1,hi,9211240259,1
+m05,merchant,Radheshyam Mali Traders,mandi-phagi-3,,gstin,08EVPHD5851Y5ZE,1,hi,9966747347,1
+m06,merchant,Gopal Mali Traders,mandi-sanganer-12,,gstin,08TTVUR0940F5ZJ,1,hi,9464883950,1
+m07,merchant,Kamla Jat Traders,mandi-dudu-2,,gstin,08ESVMC2018G7ZQ,1,hi,9587098457,1
+m08,merchant,Sita Gurjar Traders,mandi-amber-5,,gstin,08JXKYS9102F1Z5,1,hi,9392168202,1
+m09,merchant,Prakash Sharma Traders,mandi-phagi-7,,gstin,08TONIG8156D5ZV,1,hi,9665791188,1
+m10,merchant,Ramdayal Jat Traders,mandi-phagi-3,,gstin,08MTBAG4324J6Z7,1,hi,9108299923,1
+d01,input_dealer,Rajendra Sharma Khad Beej Bhandar,cc032,,gstin,08EMRWH8851M1ZR,1,hi,9120123575,1
+d02,input_dealer,Prakash Meena Khad Beej Bhandar,cc068,,gstin,08SNSMW6416A6ZA,1,hi,9960413104,1
+d03,input_dealer,Laxman Choudhary Khad Beej Bhandar,cc080,,gstin,08CNDHN9681M5ZL,1,hi,9337911187,1
+d04,input_dealer,Sita Gurjar Khad Beej Bhandar,cc007,,gstin,08QUDQQ3552H2Z9,1,hi,9374843786,1
+d05,input_dealer,Hanuman Gurjar Khad Beej Bhandar,cc142,,gstin,08EYYUC2779Y8ZK,1,hi,9773469560,1
+d06,input_dealer,Sita Gurjar Khad Beej Bhandar,cc100,,gstin,08CPOUJ4905Q2ZJ,1,hi,9595792218,1
+dr01,driver,Prakash Jat,v414411,,driving_licence,RJ14 20165816353,1,hi,9182389284,1
+dr02,driver,Mahesh Bairwa,v349397,,driving_licence,RJ14 20217450545,1,hi,9596832859,1
+dr03,driver,Radheshyam Mali,v343949,,driving_licence,RJ14 20068545279,1,hi,9969533218,1
+dr04,driver,Radheshyam Saini,v621513,,driving_licence,RJ14 20209411547,1,hi,9261985842,1
+dr05,driver,Suresh Choudhary,v230164,,driving_licence,RJ14 20152414808,1,hi,9641755366,1
+dr06,driver,Kailash Jat,v41139,,driving_licence,RJ14 20198372274,1,hi,9662714327,1
+dr07,driver,Babulal Bairwa,v137934,,driving_licence,RJ14 20167255418,1,hi,9403754671,1
+dr08,driver,Santosh Sharma,v924660,,driving_licence,RJ14 20151878547,1,hi,9947425963,1
+dr09,driver,Sita Meena,v987783,,driving_licence,RJ14 20087485471,1,hi,9405100495,1
+dr10,driver,Shankar Bairwa,v200918,,driving_licence,RJ14 20096592886,1,hi,9187512088,1
+dr11,driver,Radheshyam Gurjar,v763884,,driving_licence,RJ14 20166204824,1,hi,9804433388,1
+dr12,driver,Santosh Gurjar,v349397,,driving_licence,RJ14 20076193922,1,hi,9700138002,1
+dr13,driver,Santosh Yadav,v329601,,driving_licence,RJ14 20099831414,1,hi,9200344359,1
+dr14,driver,Gopal Mali,v786905,,driving_licence,RJ14 20057083379,1,hi,9431642423,1
+dr15,driver,Kailash Saini,v987783,,driving_licence,RJ14 20204221313,1,hi,9343248743,1
+dr16,driver,Mohan Gurjar,v439963,,driving_licence,RJ14 20142696860,1,hi,9645127678,1
+dr17,driver,Madanlal Mali,v361238,,driving_licence,RJ14 20153198638,1,hi,9741288486,1
+dr18,driver,Santosh Gurjar,v137934,,driving_licence,RJ14 20103777286,1,hi,9874364348,1
+dr19,driver,Prakash Jat,v611043,,driving_licence,RJ14 20164985095,1,hi,9576954730,1
+dr20,driver,Laxman Kumawat,v757897,,driving_licence,RJ14 20194925917,1,hi,9673390109,1
+dr21,driver,Bhagirath Kumawat,v175090,,driving_licence,RJ14 20204255051,1,hi,9494966219,1
+dr22,driver,Radheshyam Choudhary,v211409,,driving_licence,RJ14 20147406756,1,hi,9639991949,1
+dr23,driver,Babulal Sharma,v137934,,driving_licence,RJ14 20113321942,1,hi,9368438908,1
+dr24,driver,Suresh Choudhary,v200918,,driving_licence,RJ14 20162721170,1,hi,9863860982,1
+dr25,driver,Babulal Meena,v255280,,driving_licence,RJ14 20073689594,1,hi,9392907427,1
+dr26,driver,Prakash Mali,v22426,,driving_licence,RJ14 20182538698,1,hi,9338411494,1
+dr27,driver,Prakash Yadav,v336866,,driving_licence,RJ14 20057960815,1,hi,9157184151,1
+dr28,driver,Santosh Mali,v786905,,driving_licence,RJ14 20127478792,1,hi,9187623171,1
+dr29,driver,Kamla Saini,v160648,,driving_licence,RJ14 20152662338,1,hi,9867407868,1
+dr30,driver,Sita Gurjar,v112341,,driving_licence,RJ14 20065813037,1,hi,9990949719,1
+dr31,driver,Rajendra Gurjar,v757897,,driving_licence,RJ14 20208526283,1,hi,9760725160,1
+dr32,driver,Ramesh Meena,v160648,,driving_licence,RJ14 20134618086,1,hi,9996534803,1
+dr33,driver,Mohan Mali,v313487,,driving_licence,RJ14 20218101036,1,hi,9219385981,1
+dr34,driver,Ramdayal Saini,v581562,,driving_licence,RJ14 20081801102,1,hi,9356022467,1
+dr35,driver,Gopal Bairwa,v211409,,driving_licence,RJ14 20072859886,1,hi,9998386592,1
+dr36,driver,Rajendra Bairwa,v138655,,driving_licence,RJ14 20059646569,1,hi,9717452511,1
+dr37,driver,Bhagirath Gurjar,v255280,,driving_licence,RJ14 20181026245,1,hi,9760146764,1
+dr38,driver,Kamla Saini,v511500,,driving_licence,RJ14 20184142605,1,hi,9813363254,1
+dr39,driver,Mahesh Mali,v786905,,driving_licence,RJ14 20079825812,1,hi,9684203557,1
+dr40,driver,Babulal Mali,v566474,,driving_licence,RJ14 20057550726,1,hi,9604803700,1

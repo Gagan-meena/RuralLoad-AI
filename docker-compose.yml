@@ -1,0 +1,25 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: ruralload
+      POSTGRES_PASSWORD: ruralload
+      POSTGRES_DB: ruralload
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./backend/db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - pgdata:/var/lib/postgresql/data
+
+  # Road distances and travel times. Prepare the Rajasthan extract first (see README, "OSRM").
+  osrm:
+    image: ghcr.io/project-osrm/osrm-backend
+    profiles: ["osrm"]
+    command: osrm-routed --algorithm mld /data/rajasthan-latest.osrm
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./data/raw/osm:/data
+
+volumes:
+  pgdata:

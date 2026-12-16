@@ -1,0 +1,52 @@
+# Demo notes – read before presenting
+
+> **Restart the backend before each demo run** – accepts, rejects, bookings and plans live in memory.
+
+## Not done yet (be honest if asked)
+
+- My trips + rating screen, and ratings both ways (shipper ↔ driver) – ratings shown are demo data only
+- Re-match after a driver rejects a booked load; farmer quota (anti-cheat) not enforced in booking
+- Hindi voice bot; farm work booking; driving-hours limit
+- Livestock booking: works in the API and tests, not clicked through in the browser
+- Extra ML models (demand forecast, ETA, price) – roadmap only
+- Straight lines between stops, not roads (no OSRM in the demo)
+
+All shipments, users and vehicles are **demo data** (synthetic, data pack v2.1). Places come from PMGSY; the Muhana mandi point is the team's (26.8063, 75.74921 – check it on a map).
+
+## Pitch numbers (5 days × 3 seeds = 15 day-runs, 16 Dec)
+
+| Setting | OR-Tools vs solo on the cheapest vehicle (₹/qtl) | Unserved / late (OR-Tools, 15 days) |
+| --- | --- | --- |
+| `TRAFFIC_MODE=off` | **12–24 % lower, median 20 %** | 1 / 0 |
+| `TRAFFIC_MODE=demo` (default) | **7–23 % lower, median 18 %** | 10 / 5 (solo 10 / 3 – same impossible windows) |
+
+Say "about 20 % cheaper per quintal than each shipper booking the cheapest vehicle alone, on synthetic data". Synthetic data – never claim it as measured in the field.
+Platform money is not always positive: with demo traffic one day lost ₹7,958 (subsidy to keep drivers whole); over 15 days the platform keeps ₹14,783 net (traffic off: ₹38,002, every day positive).
+
+Return loads are **not** a pitch number (pooled vs separate flips between runs).
+
+## Loads that fail for every method with demo traffic (not a planner bug)
+
+Under `TRAFFIC_MODE=demo` these happen for OR-Tools, FCFS and solo alike – the deadlines can't be met in the 07–10 peak (×1.4), even with the load alone on the cheapest suitable vehicle. With traffic off they are served on time.
+
+| Day | Load | What | Window | Result |
+| --- | --- | --- | --- | --- |
+| 1 Dec | s00026 | 40 qtl tomato, v1021142 → mandi-amber-6 + mandi-amber-5 (2 drops) | ready 05:32, deadline 09:41 | unserved |
+| 2 Dec | s00051 | 30 qtl tomato, v160648 → mandi-dudu-10 | ready 06:58, deadline 10:06 | unserved |
+| 2 Dec | s00052 | 16 qtl tomato, v160648 → mandi-dudu-10 (same village and window as s00051) | ready 06:58, deadline 10:06 | unserved |
+| 2 Dec | s00054 | 24 qtl tomato → mandi-amber-11 (veh017) | deadline 11:28 | **late**: arrives 11:38 (10 min) |
+
+If someone asks: "The planner refuses a load it can't deliver on time instead of promising and missing it; the one late arrival is a leg in the morning peak that our buffer (10 %) didn't fully cover."
+
+## Money (shown on the breakdown)
+
+- price = base × (1 + margin): farmer/FPO 5 %, merchant/input dealer 15 %. The margin **is** the platform fee; the driver gets the base.
+- Nobody pays more than their solo price (solo trip on the cheapest vehicle × the same margin); minimum fare ₹200 (never above solo).
+- The driver always gets the full trip cost. If capped shippers can't cover it, the uncapped ones on the trip pay more (within their caps), then the platform fee; any rest is `platform_subsidy_rs` (1–3 Dec, demo traffic: ₹5,036 subsidy vs ₹11,748 fees kept).
+- D1/D3/D2 (driver goes anyway): base = extra cost the load causes + 50 % of (solo − extra cost), capped at solo.
+
+## Click path (screens)
+
+- `/driver` opens on veh022 (Chauru → Muhana, 1 Dec, 07:00): 3 loads on the way → "सभी स्वीकार करें" → one trip, ₹1,479. The Chomu corridor (veh021, cc099 → Muhana) has only 1 load that day.
+- `/book`: farmer, onion 10 qtl, "Add a mandi" → 6 + 4 qtl (a wrong sum shows the error) → Get price → breakdown card → Confirm. FPO 45 qtl → 2 lots, one price.
+- Restart the backend before a demo run: accepts, rejects and bookings live in memory.

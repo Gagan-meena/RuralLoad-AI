@@ -1,0 +1,21 @@
+text,intent,slots,is_synthetic
+मुझे 20 क्विंटल गेहूं मुहाना मंडी भेजना है,create_shipment,commodity=wheat;qty=20;dest=mandi-muhana,1
+कल सुबह 15 क्विंटल सरसों चौमूं मंडी ले जानी है,create_shipment,commodity=mustard;qty=15;dest=Chomu mandi;when=tomorrow_morning,1
+10 क्विंटल प्याज फुलेरा और मुहाना दोनों मंडी में बेचना है,create_shipment,commodity=onion;qty=10;dest=Phulera mandi|Muhana mandi,1
+मेरी गाड़ी कब आएगी,get_status,,1
+किराया कितना लगेगा,get_quote,,1
+बुकिंग रद्द कर दो,cancel_shipment,,1
+हाँ बुक कर दो,confirm,,1
+नहीं अभी नहीं,deny,,1
+दो भैंस सांभर ले जानी हैं,create_shipment,load_type=livestock;animal=buffalo;heads=2;dest=Sambhar,1
+पाँच बीघा की जुताई करवानी है,request_farm_job,job=jutai_ploughing;area=5 bigha,1
+गेहूं की कटाई के लिए मशीन चाहिए,request_farm_job,job=katai_harvesting;crop=wheat,1
+बुवाई के लिए ट्रैक्टर चाहिए परसों,request_farm_job,job=buai_sowing;when=day_after_tomorrow,1
+मैं जयपुर जा रहा हूँ रास्ते में माल है क्या,driver_route_loads,dest=mandi-muhana;mode=D1,1
+मेरी गाड़ी में अभी 5 क्विंटल जगह है,driver_route_loads,free_qtl=5;mode=D3,1
+आस पास कोई माल है,nearby_loads,mode=D2,1
+टमाटर जल्दी खराब होते हैं जल्दी पहुंचाना है,create_shipment,commodity=tomato;perishable=1,1
+ड्राइवर को 5 स्टार दो,rate,stars=5,1
+खाद की 10 बोरी गांव भेजनी है,create_shipment,load_type=goods;commodity=fertilizer;qty=10 bags,1
+I want to send 30 quintal potato to Muhana,create_shipment,commodity=potato;qty=30;dest=mandi-muhana,1
+cancel my booking,cancel_shipment,,1

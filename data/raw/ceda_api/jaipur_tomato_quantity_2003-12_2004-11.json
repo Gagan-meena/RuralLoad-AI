@@ -1,0 +1,1 @@
+{"request": {"state_id": 8, "commodity_id": 78, "district_id": 110, "data_type": "quantity", "chart_type": "datadownload", "calculation_type": "d", "start_date": "2003-12-01", "end_date": "2004-11-30"}, "parts": [{"start_date": "2003-12-01", "end_date": "2004-11-30", "rows": 0}], "window": {"start": "2003-12-01", "end": "2004-11-30"}, "response": {"data": []}}

@@ -1,0 +1,9 @@
+*.pyc
+.env
+.next/
+.pytest_cache/
+.venv/
+__pycache__/
+data/raw/osm/
+node_modules/
+data/scrapers/.ceda_profile/

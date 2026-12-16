@@ -1,0 +1,41 @@
+id,driver_id,type,example_model,capacity_qtl,mileage_kmpl,fuel,home_id,available_from_min,available_to_min,allows_livestock,max_livestock_units,max_heads,implements,wear_rs_per_km,rating_avg,is_synthetic
+veh001,dr01,tractor_trolley,45-50 hp tractor + trolley,40,4.0,diesel,v414411,360,1140,0,0,0,harvester|seeder,5.0,4.0,1
+veh002,dr02,pickup,Mahindra Bolero Pik-Up,15,14.5,diesel,v349397,420,1200,0,0,0,,2.5,3.8,1
+veh003,dr03,tractor_trolley,45-50 hp tractor + trolley,40,3.9,diesel,v343949,420,1200,0,0,0,seeder|harvester,5.0,4.4,1
+veh004,dr04,pickup,Mahindra Bolero Pik-Up,15,14.5,diesel,v621513,360,1140,1,4,4,,2.5,4.0,1
+veh005,dr05,tractor_trolley,45-50 hp tractor + trolley,40,3.8,diesel,v230164,360,1260,0,0,0,plough,5.0,4.1,1
+veh006,dr06,pickup,Mahindra Bolero Pik-Up,15,12.9,diesel,v41139,420,1140,0,0,0,,2.5,4.0,1
+veh007,dr07,pickup,Mahindra Bolero Pik-Up,15,14.3,diesel,v137934,360,1140,1,4,4,,2.5,4.6,1
+veh008,dr08,tractor_trolley,45-50 hp tractor + trolley,40,3.8,diesel,v924660,300,1200,0,0,0,thresher|seeder,5.0,4.5,1
+veh009,dr09,tractor_trolley,45-50 hp tractor + trolley,40,3.6,diesel,v987783,420,1140,0,0,0,harvester|plough|seeder,5.0,4.3,1
+veh010,dr10,tractor_trolley,45-50 hp tractor + trolley,40,4.0,diesel,v200918,360,1200,0,0,0,harvester,5.0,4.4,1
+veh011,dr11,tractor_trolley,45-50 hp tractor + trolley,40,3.6,diesel,v763884,360,1260,0,0,0,thresher|seeder|harvester,5.0,4.9,1
+veh012,dr12,tractor_trolley,45-50 hp tractor + trolley,40,4.0,diesel,v349397,360,1200,0,0,0,plough,5.0,4.3,1
+veh013,dr13,pickup,Mahindra Bolero Pik-Up,15,12.9,diesel,v329601,420,1260,1,4,4,,2.5,4.6,1
+veh014,dr14,tractor_trolley,45-50 hp tractor + trolley,40,4.1,diesel,v786905,360,1200,0,0,0,seeder,5.0,4.1,1
+veh015,dr15,tempo,Tata Ace Gold diesel,7.5,17.8,diesel,v987783,420,1200,0,0,0,,2.0,4.8,1
+veh016,dr16,tractor_trolley,45-50 hp tractor + trolley,40,3.9,diesel,v439963,360,1200,0,0,0,seeder,5.0,4.4,1
+veh017,dr17,tractor_trolley,45-50 hp tractor + trolley,40,4.0,diesel,v361238,360,1260,0,0,0,plough,5.0,4.1,1
+veh018,dr18,tempo,Tata Ace Gold diesel,7.5,16.9,diesel,v137934,360,1260,0,0,0,,2.0,4.2,1
+veh019,dr19,small_truck,3-4 t light truck,30,9.3,diesel,v611043,360,1140,1,8,8,,4.0,3.8,1
+veh020,dr20,pickup,Mahindra Bolero Pik-Up,15,14.8,diesel,v757897,360,1140,0,0,0,,2.5,4.7,1
+veh021,dr21,small_truck,3-4 t light truck,30,9.0,diesel,v175090,420,1140,0,0,0,,4.0,4.3,1
+veh022,dr22,tractor_trolley,45-50 hp tractor + trolley,40,4.0,diesel,v211409,420,1260,0,0,0,seeder|harvester,5.0,3.8,1
+veh023,dr23,tractor_trolley,45-50 hp tractor + trolley,40,4.2,diesel,v137934,300,1140,0,0,0,plough,5.0,4.6,1
+veh024,dr24,tractor_trolley,45-50 hp tractor + trolley,40,4.0,diesel,v200918,300,1140,0,0,0,harvester|seeder|plough,5.0,4.0,1
+veh025,dr25,small_truck,3-4 t light truck,30,8.8,diesel,v255280,360,1260,0,0,0,,4.0,3.7,1
+veh026,dr26,small_truck,3-4 t light truck,30,8.7,diesel,v22426,420,1260,0,0,0,,4.0,4.0,1
+veh027,dr27,pickup,Mahindra Bolero Pik-Up,15,14.2,diesel,v336866,300,1140,0,0,0,,2.5,4.2,1
+veh028,dr28,pickup,Mahindra Bolero Pik-Up,15,13.1,diesel,v786905,300,1200,1,4,4,,2.5,3.8,1
+veh029,dr29,tractor_trolley,45-50 hp tractor + trolley,40,4.1,diesel,v160648,360,1140,0,0,0,seeder|thresher|harvester,5.0,4.4,1
+veh030,dr30,tempo,Tata Ace Gold diesel,7.5,16.5,diesel,v112341,360,1260,0,0,0,,2.0,4.3,1
+veh031,dr31,tempo,Tata Ace Gold diesel,7.5,16.7,diesel,v757897,420,1140,0,0,0,,2.0,3.8,1
+veh032,dr32,tempo,Tata Ace Gold diesel,7.5,18.6,diesel,v160648,360,1260,0,0,0,,2.0,3.7,1
+veh033,dr33,pickup,Mahindra Bolero Pik-Up,15,14.9,diesel,v313487,420,1200,1,4,4,,2.5,4.4,1
+veh034,dr34,pickup,Mahindra Bolero Pik-Up,15,14.2,diesel,v581562,360,1260,0,0,0,,2.5,4.3,1
+veh035,dr35,tempo,Tata Ace Gold diesel,7.5,17.0,diesel,v211409,300,1260,0,0,0,,2.0,4.1,1
+veh036,dr36,tractor_trolley,45-50 hp tractor + trolley,40,3.8,diesel,v138655,360,1140,0,0,0,plough|thresher|seeder,5.0,4.0,1
+veh037,dr37,tractor_trolley,45-50 hp tractor + trolley,40,4.2,diesel,v255280,300,1200,0,0,0,harvester|thresher|seeder,5.0,4.3,1
+veh038,dr38,tractor_trolley,45-50 hp tractor + trolley,40,3.7,diesel,v511500,360,1140,0,0,0,thresher,5.0,3.8,1
+veh039,dr39,tractor_trolley,45-50 hp tractor + trolley,40,4.2,diesel,v786905,300,1200,0,0,0,thresher|plough,5.0,4.8,1
+veh040,dr40,tempo,Tata Ace Gold diesel,7.5,16.7,diesel,v566474,300,1200,0,0,0,,2.0,4.9,1
