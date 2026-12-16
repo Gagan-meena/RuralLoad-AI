@@ -4,8 +4,19 @@
 > (section 0 + steps S1–S5). The optimizer version below is history, kept as tag `v1-optimizer` (commit `f5f1654`)
 > for the pitch numbers; its code stays in the repo but is hidden from the new app.
 >
-> **S1 done (uncommitted):** `backend/db/` (models, session, seed), SQLite `data/app.db` (git-ignored, created on API
-> startup, seeded with `uv run python backend/db/seed.py`; `--reset` to start again), `app/quote.py` + `pricing.solo_quote`
+> **S4 done (uncommitted, with S2 + S3):** rider **http://localhost:3000/v2** → tap Kailash Jat → 🔍 लोड खोजें (map + list) →
+> ✓ स्वीकार करें → 🚚 मेरी ट्रिप (▶ start, ✓ delivered, rate farmer); 🛣️ मैं जा रहा हूँ → loads on the way. Next: **S5**.
+>
+> **S3 done:** login **http://localhost:3000/v2** (phone or tap a demo user; role picker for
+> farmer + rider) → farmer home → माल भेजें → price + breakdown → confirm → live status → driver found → on the way →
+> delivered → rate. DB check page now at `/v2/db`; rider page is a placeholder. Next: **S4** rider screens.
+>
+> **S2 done:** simple pricing `app/simple_pricing.py` (pickup → drop, smallest vehicle type, min fare ₹200),
+> `/v2` API `app/simple_api.py` on SQLite, plain page **http://localhost:3000/v2** (pick a user → roles → loads).
+> Tag `v1-optimizer` exists (f5f1654). Next: **S3** login screen + farmer screens. Tests: quick 40, full 85 (`-n auto`, ~2 min).
+>
+> **S1 done (committed 547e42a):** `backend/db/` (models, session, seed), SQLite `data/app.db` (git-ignored, created on API
+> startup, seeded with `uv run python backend/db/seed.py`; `--reset` to start again, `--reprice` after a pricing change), `app/quote.py` + `pricing.solo_quote`
 > (price of one load), tests `backend/tests/test_app_db.py`. Next: **S2** simple backend (post load, post ride, accept,
 > start, deliver, cancel). Tests now: quick 33 passed, full 78 passed in ~2 min with `uv run pytest -q -n auto`.
 

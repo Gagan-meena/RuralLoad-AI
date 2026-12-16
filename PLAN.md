@@ -11,8 +11,10 @@ From here the app is a plain rural "book a vehicle" app (like Uber for loads).
   status open → accepted → started → delivered | cancelled.
 - **Ride offer (rider or farmer with a vehicle):** from, to, depart time, free_qtl → shows loads along the way.
 - **Real-time:** a rider accepts an open load, first come first served. No daily batch planning in the app.
-- **Library code kept:** pricing (solo price on the cheapest vehicle + breakdown; `optimizer/pricing.py::solo_quote`,
-  `app/quote.py`) and the corridor filter (`optimizer/driver.py`).
+- **Pricing (S2 rule, 16 Dec):** price = pickup → drop km on the smallest vehicle type that fits (fuel + driver time +
+  wear, settings.json) × (1 + margin by role); no empty drive from a vehicle's home; minimum fare ₹200 always (top-up to
+  the driver). `backend/app/simple_pricing.py`. The optimizer's solo pricing (`pricing.solo_quote`, `app/quote.py`) stays as library code.
+- **Corridor filter:** detour A → pickup → drop → B minus A → B ≤ 15 km (same rule as `optimizer/driver.py`).
 - **Hidden from the app (code not deleted):** day picker, Plan day, comparison table, `/transporter`, D1/D2/D3 tabs,
   FPO lots, multi-drop.
 - **Database:** SQLite `data/app.db` (SQLModel, `backend/db/`), created on startup; data survives restarts and `--reload`.
@@ -21,10 +23,10 @@ From here the app is a plain rural "book a vehicle" app (like Uber for loads).
 
 | Step | What | Time | Status |
 | --- | --- | --- | --- |
-| S1 | Save old version, what's broken, DB with roles + demo users | 20 min | done 16 Dec (tag: user runs it) |
-| S2 | Simple backend: post load, post ride, accept, start, deliver, cancel | 20 min | |
-| S3 | Login screen + farmer screens | 20 min | |
-| S4 | Rider screens (find loads, I'm going to ___, my trip) | 20 min | |
+| S1 | Save old version, what's broken, DB with roles + demo users | 20 min | done 16 Dec (tag `v1-optimizer` created in S2) |
+| S2 | Simple pricing + `/v2` API on SQLite + plain page `/v2` | 20 min | done 16 Dec |
+| S3 | Login screen + farmer screens (`/v2`, `/v2/farmer`, `/new`, `/load/[id]`) | 20 min | done 16 Dec |
+| S4 | Rider screens (find loads, I'm going to ___, my trip) – `/v2/rider` | 20 min | done 16 Dec |
 | S5 | Tracking, rating, speaker button | 20 min | |
 
 Farmer flow: माल भेजें → price → waiting for driver → driver found (name, phone) → on the way → delivered → rate driver.

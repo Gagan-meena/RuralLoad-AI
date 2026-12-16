@@ -26,6 +26,7 @@ from optimizer.unpool import unpool
 from .geo import plan_geojson
 from .orders import order_summary
 from .pack import DEMO_LABEL, MAX_DESTINATIONS, REAL_LABEL, check_pack, load_pack, public_user, shipment_record
+from .simple_api import router as simple_router
 from .settings import animals, livestock_qtl, livestock_units, load_settings, num, vehicle_cost_rates
 
 @asynccontextmanager
@@ -36,6 +37,7 @@ async def lifespan(_app):
 
 app = FastAPI(title="RuralLoad AI", version="0.2.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app.include_router(simple_router)   # S2: simple booking app on SQLite, /v2
 
 STATE = {"scenario": None, "plans": {}, "unavailable": {}, "cancelled": set(), "rejections": [], "next_id": 1,
          "driver_trips": [],          # D1/D2/D3 trips a driver asked for (proposed -> accepted via /trips/{id}/accept)

@@ -9,7 +9,8 @@ numbers 90000000xx. Loads are around three hubs:
   Chomu   = cc099 Biharipura collection centre (the pack has no Chomu location; 4.4 km away)
   Bagru   = APPROXIMATE point 26.8167, 75.5417 (not in the pack; team should check) - only used to
             pick nearby PMGSY villages, never stored.
-Prices come from the existing pricing code (app/quote.py: solo trip on the cheapest vehicle + breakdown).
+Prices: app/simple_pricing.py (S2 rule: pickup -> drop on the smallest vehicle type that fits + margin,
+minimum fare ₹200). `--reprice` re-prices the open loads of an existing DB with it.
 """
 import argparse
 import json
@@ -22,7 +23,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))   # backend/ on the
 
 from sqlmodel import SQLModel, select  # noqa: E402
 
-from app.quote import fleet_rows, pack, quote  # noqa: E402
+from app.quote import pack  # noqa: E402
+from app.simple_pricing import price  # noqa: E402
 from db.models import LoadRequest, User, Vehicle, now_ist  # noqa: E402
 from db.session import init_db, make_engine, session  # noqa: E402
 from optimizer.distances import haversine_km  # noqa: E402
@@ -131,12 +133,9 @@ def seed(engine=None, today: datetime | None = None) -> dict | None:
                             **{k: x for k, x in v.items() if k != "owner"}) for v in pl["vehicles"]]
         db.add_all(vehicles)
         db.flush()
-        home = {u.id: u.village_id for u in users}
-        fleet = fleet_rows(vehicles, home.get)
         loads = []
         for ld in pl["loads"]:
-            b = quote(ld["pickup_id"], ld["drop_id"], ld["item"], ld["quantity_qtl"],
-                      ld["ready_at"].hour * 60 + ld["ready_at"].minute, fleet)
+            b = price(ld["pickup_id"], ld["drop_id"], ld["quantity_qtl"], "farmer")
             loads.append(LoadRequest(farmer_id=users[ld["farmer"]].id, pickup_id=ld["pickup_id"], drop_id=ld["drop_id"],
                                      item=ld["item"], quantity_qtl=ld["quantity_qtl"], ready_at=ld["ready_at"],
                                      price_rs=b["price_rs"] if b else None,
@@ -145,6 +144,19 @@ def seed(engine=None, today: datetime | None = None) -> dict | None:
         db.add_all(loads)
         db.commit()
         return counts(engine)
+
+
+def reprice(engine=None) -> list[tuple[int, int | None, int]]:
+    """Re-price every OPEN load with the simple pricing; returns (id, old price, new price)."""
+    out = []
+    with session(engine or init_db()) as db:
+        for x in db.exec(select(LoadRequest).where(LoadRequest.status == "open")).all():
+            b = price(x.pickup_id, x.drop_id, x.quantity_qtl, "farmer")
+            out.append((x.id, x.price_rs, b["price_rs"] if b else None))
+            x.price_rs, x.breakdown_json = (b["price_rs"], json.dumps(b, ensure_ascii=False)) if b else (None, None)
+            db.add(x)
+        db.commit()
+    return out
 
 
 def counts(engine=None) -> dict:
@@ -165,6 +177,7 @@ def counts(engine=None) -> dict:
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--reset", action="store_true", help="drop all tables first (deletes app data)")
+    ap.add_argument("--reprice", action="store_true", help="re-price the open loads with the simple pricing")
     ap.add_argument("--db", help="SQLite file (default data/app.db or env RURALLOAD_DB)")
     a = ap.parse_args()
     engine = make_engine(a.db) if a.db else None
@@ -172,6 +185,11 @@ def main():
         e = engine or init_db()
         SQLModel.metadata.drop_all(e)
         engine = e
+    if a.reprice:
+        rows = reprice(engine)
+        print("Re-priced (id, old, new):", rows)
+        print("Price range now:", min(r[2] for r in rows), "-", max(r[2] for r in rows))
+        return
     out = seed(engine)
     if out is None:
         print("DB not empty - nothing seeded (use --reset to start again).", counts(engine))

@@ -29,11 +29,11 @@ def test_db_created_and_seeded(tmp_path):
         assert sorted(u.phone for u in users) == [f"90000000{i:02d}" for i in range(1, 15)]
         assert len({u.name for u in users}) == 14                       # names unambiguous on a login list
         assert min(x.ready_at for x in loads) == datetime(2026, 12, 27, 8, 30)
-        for x in loads:                                                  # price from the pricing code
+        for x in loads:                                                  # S2 simple pricing, min fare 200
             b = json.loads(x.breakdown_json)
-            assert x.price_rs == b["price_rs"] == b["solo_price_rs"] and x.price_rs > 0
+            assert x.price_rs == b["price_rs"] >= 200
             assert b["fuel_rs"] + b["driver_time_rs"] + b["wear_rs"] == b["base_rs"]
-            assert b["base_rs"] + b["platform_fee_rs"] == b["price_rs"]
+            assert b["base_rs"] + b["min_fare_top_up_rs"] + b["platform_fee_rs"] == b["price_rs"]
     assert seed(engine, today=NOW) is None                               # only if the DB is empty
 
 
