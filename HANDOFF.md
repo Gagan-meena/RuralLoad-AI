@@ -12,7 +12,7 @@ Read this first in a new chat, then **`SCOPE_V2.md`**, `TASKS.md` and `MEMORY.md
 - Docs already updated for the new scope (V1a ticked). **V1 done (session 3)**: API, eval and dashboard run on pack v2.1; §11 items 5, 7, 9 and 15 handled. V2 done (step 2a: driver modes D1–D3, demo traffic). 2b-1 and 2b-2 done (D1 pricing, min fare, margins = platform fee, shortfall rule, driver earnings; see DEMO.md). Steps 3a–3b done (`/driver`, `/book`), wrap-up W done (DEMO.md 'Not done yet'). **Next-session order:** voice bot → My trips + rating → reject re-match + quota → livestock click-through → farm work + driving hours → Chomu demo scenario. Then the rest of V4 → V9.
 - Data pack **v2.1** (more real data; problems 1–4 fixed and re-checked 16 Dec, Muhana at the team point): `data/pack/` – `real/` (CEDA monthly arrivals, PMGSY facilities, VAHAN registrations, Delhivery trips), `reference/settings.json`, `synthetic/` (locations are real PMGSY points). Check results and open points in `SCOPE_V2.md` §11. Regenerate with `uv run python data/pack/generate_pack.py` (writes `synthetic/_checks.json`). Leftovers at the root: `ruralload_data_pack.zip` (v1) and an empty `ruralload_data_pack/` – ask before deleting.
 - Tests: `uv run pytest -q` → **50 passed** (~180 s). Frontend: `npx tsc --noEmit` and `npm run lint` clean.
-- **Not a git repo** (no commits possible). Offer `git init` if the user wants history.
+- **Git since 16 Dec** (branch `main`, first commit `2f29e71`, made by the user). The user commits themselves; give them the message and steps.
 - Servers: session 3 started backend :8000 and frontend :3000 for the user's localhost check (in-memory state; restart = fresh plans).
 
 ## 2. How the user works

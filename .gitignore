@@ -7,3 +7,5 @@ __pycache__/
 data/raw/osm/
 node_modules/
 data/scrapers/.ceda_profile/
+eval/results*.csv
+*.zip
