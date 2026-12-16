@@ -13,13 +13,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import TopBar from "./TopBar";
 import type { DriverLeg, DriverMark } from "./DriverMap";
 import {
-  arriveNextStop, cancelTrip, deliverTrip, DEMO_LABEL, fmtTime, getDriverTrips, getLocations, getOpenRequests,
-  getShipments, getTripPosition, getUsers, getVehicles, km, nearbyLoads, offerAndAccept, rejectLoad, routeLoads, rs,
+  ackNotice, addLoadToTrip, arriveNextStop, cancelTrip, deliverTrip, DEMO_LABEL, fmtTime, getDriverTrips, getLocations, getOpenRequests,
+  getMoreLoads, getShipments, getTripPosition, getUsers, getVehicles, km, nearbyLoads, offerAndAccept, rejectLoad, routeLoads, rs,
   shortName, startTrip,
-  type DriverNotice, type Location, type MyTrip, type NearbyLoad, type OpenRequest, type RouteLoadsResult, type Stop,
+  type DriverNotice, type Location, type MoreLoads, type MyTrip, type NearbyLoad, type OpenRequest, type RouteLoadsResult, type Stop,
   type TripPosition, type User, type Vehicle,
 } from "@/lib/api";
 import { leftLabel, useSecondsLeft } from "@/lib/countdown";
+import SpeedSwitch from "./SpeedSwitch";
 
 const DriverMap = dynamic(() => import("./DriverMap"), {
   ssr: false,
@@ -43,6 +44,15 @@ const T: Record<string, [string, string]> = {
   next: ["अगला पड़ाव", "Next stop"],
   delivered: ["ट्रिप पूरी", "Trip complete"],
   ok: ["ठीक है", "OK"],
+  more: ["रास्ते में और लोड", "More loads on the way"],
+  freeNow: ["अभी खाली जगह", "Free space now"],
+  onBoard: ["लदा है", "on board"],
+  of: ["में से", "of"],
+  noMore: ["अभी बचे रास्ते पर कोई लोड नहीं", "No load fits the rest of the route right now"],
+  addLoad: ["इस ट्रिप में जोड़ें", "Add to this trip"],
+  extraKm: ["अतिरिक्त दूरी", "Extra distance"],
+  notStarted: ["यात्रा शुरू नहीं हुई", "Ride not started"],
+  added: ["लोड ट्रिप में जुड़ गया – पहले वाले पड़ाव और दाम वही", "Load added – earlier stops and prices unchanged"],
   deadline: ["कब तक पहुँचाना है", "Deliver by"],
   tapHint: ["नक्शे पर किसी लोड को टैप करें", "Tap a load on the map"],
   open: ["खुले लोड इस नक्शे में", "open loads in view"],
@@ -286,7 +296,7 @@ export default function DriverView() {
     const marks: DriverMark[] = [];
     const q = tab === "MAP" ? requests?.find((x) => x.shipment_id === focus) : undefined;
     if (tab === "MY") {
-      if (myPos && myTrip) {   // the whole trip: start -> stops -> end
+      if (myPos && myTrip && myPos.path.length === myTrip.stops.length + 2) {   // start -> stops -> end (same version)
         legs.push(...legsFor(myPos.path, myTrip.stops));
         marks.push({ at: myPos.path[0], kind: "start", label: name(myTrip.from_id ?? vehicle?.home_id ?? "") });
         myTrip.stops.forEach((s, i) => marks.push({ at: myPos.path[i + 1], kind: s.action, label: `${s.action === "pickup" ? "↑" : "↓"} ${name(s.location_id)}` }));
@@ -347,8 +357,10 @@ export default function DriverView() {
             selected={focus}
             onRequest={(id) => setFocus(id)}
             onBounds={tab === "MAP" ? setBbox : undefined}
-            truck={tab === "MY" && myPos ? { at: [myPos.lat, myPos.lon], label: `🚚 ${vehicle?.id ?? ""}` } : null}
+            truck={tab === "MY" && myPos ? { at: [myPos.lat, myPos.lon],
+              label: myPos.status === "accepted" ? `${t("notStarted")}` : `🚚 ${vehicle?.id ?? ""}` } : null}
           />
+          {tab === "MY" && myPos && <SpeedSwitch pos={myPos} userId={driverId} onChange={setMyPos} />}
           <div className="legend">
             <span><i className="sw loaded" /> {lang === "hi" ? "माल के साथ" : "Loaded"}</span>
             <span><i className="sw empty" /> {lang === "hi" ? "खाली" : "Empty"}</span>
@@ -373,7 +385,10 @@ export default function DriverView() {
           {notices.filter((n) => !seen.has(n.id)).map((n) => (
             <div key={n.id} className="banner-warn" role="alert">
               <span>⚠ {n.text} · {n.shipment_ids.join(", ")}</span>
-              <button className="secondary" onClick={() => setSeen((x) => new Set(x).add(n.id))}>{t("ok")}</button>
+              <button className="secondary" onClick={() => {
+                setSeen((x) => new Set(x).add(n.id));
+                if (vehicle) ackNotice(n.id, vehicle.id).catch(() => undefined);   // saved: no banner after reload
+              }}>{t("ok")}</button>
             </div>
           ))}
 
@@ -476,7 +491,14 @@ export default function DriverView() {
           )}
 
           {tab === "MY" && (myTrip ? (
-            <MyTripPanel t={t} trip={myTrip} pos={myPos} name={name} busy={busy} onAct={tripAct} />
+            <MyTripPanel t={t} trip={myTrip} pos={myPos} name={name} busy={busy} onAct={tripAct}
+              onAdded={async () => {
+                if (!vehicle) return;
+                const [out, p] = await Promise.all([getDriverTrips(vehicle.id, day), getTripPosition(myTrip.id, driverId)]);
+                setMyTrips(out.trips);   // trip and position together: the map pairs stops with path points
+                setMyPos(p);
+                setNotice(t("added"));
+              }} />
           ) : <p className="empty-state">{t("noTrip")}</p>)}
 
           {requests && tab === "MAP" && (() => {
@@ -526,10 +548,36 @@ export default function DriverView() {
 }
 
 /** मेरी ट्रिप: status, stops (done / next), demo tracking, and the driver's buttons. */
-function MyTripPanel({ t, trip, pos, name, busy, onAct }: {
+function MyTripPanel({ t, trip, pos, name, busy, onAct, onAdded }: {
   t: (k: string) => string; trip: MyTrip; pos: TripPosition | null; name: (id: string) => string;
-  busy: string | null; onAct: (kind: "start" | "arrive" | "deliver" | "cancel") => void;
+  busy: string | null; onAct: (kind: "start" | "arrive" | "deliver" | "cancel") => void; onAdded: () => Promise<void>;
 }) {
+  // live D3: loads on the remaining route, refreshed when the trip changes and every 15 s
+  const [more, setMore] = useState<MoreLoads | null>(null);
+  const [adding, setAdding] = useState<string | null>(null);
+  const [addErr, setAddErr] = useState<string | null>(null);
+  const done0 = pos?.stops_done ?? 0;
+  useEffect(() => {
+    if (trip.status !== "started") { setMore(null); return; }
+    let stop = false;
+    const load = () => getMoreLoads(trip.id, trip.vehicle_id).then((m) => { if (!stop) setMore(m); }).catch(() => undefined);
+    load();
+    const id = setInterval(load, 15000);
+    return () => { stop = true; clearInterval(id); };
+  }, [trip.id, trip.vehicle_id, trip.status, trip.stops.length, done0]);
+  const add = async (sid: string) => {
+    setAdding(sid);
+    setAddErr(null);
+    try {
+      await addLoadToTrip(trip.id, trip.vehicle_id, sid);
+      await onAdded();
+      setMore(await getMoreLoads(trip.id, trip.vehicle_id));
+    } catch (e) {
+      setAddErr((e as Error).message);
+    } finally {
+      setAdding(null);
+    }
+  };
   const left = useSecondsLeft(trip.status === "accepted" && trip.cancel_until ? Date.parse(trip.cancel_until) : null);
   const done = pos?.stops_done ?? 0;
   const earn = trip.earnings_rs ?? trip.money?.driver_gets_rs;
@@ -574,6 +622,32 @@ function MyTripPanel({ t, trip, pos, name, busy, onAct }: {
         )}
       </div>
       {trip.status === "delivered" && <p className="accepted-note">✓ {t("delivered")}</p>}
+      {trip.status === "started" && more && (
+        <section className="live-d3">
+          <h3>➕ {t("more")}</h3>
+          <div className="free-space">
+            <div className="free-bar"><i style={{ width: `${Math.min(100, (100 * more.on_board_qtl) / more.capacity_qtl)}%` }} /></div>
+            <span>{t("freeNow")}: <b>{more.free_capacity_qtl} qtl</b> ({more.capacity_qtl} {t("of")} · {more.on_board_qtl} qtl {t("onBoard")})</span>
+          </div>
+          {addErr && <p className="error">{addErr}</p>}
+          {more.loads.length === 0 && <p className="empty-state">{more.note ?? t("noMore")}</p>}
+          {more.loads.slice(0, 5).map((x) => (
+            <div key={x.shipment_id} className="card more-load">
+              <div className="dv-head">
+                <b>{name(x.pickup_id)} → {x.destinations.map(name).join(", ")}</b>
+                <span className="small">{x.quantity_qtl} qtl {x.commodity}</span>
+              </div>
+              <div className="more-row">
+                <span><span className="metric-label">{t("earn")}</span> <b className="offer-rs">{rs(x.earnings_rs)}</b></span>
+                <span className="small">{t("extraKm")}: {x.extra_km} km · +{x.extra_min} min</span>
+              </div>
+              <button className="big accept" disabled={adding !== null} onClick={() => add(x.shipment_id)}>
+                {adding === x.shipment_id ? "…" : `✓ ${t("addLoad")}`}
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
     </div>
   );
 }

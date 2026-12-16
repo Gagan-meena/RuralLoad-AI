@@ -97,9 +97,10 @@ Full spec and a ready prompt per ticket: `SCOPE_V2.md` §12. Cut order if behind
    - [x] N2 (inserted 16 Dec by the user's plan): request map on `/driver` (tab नक्शे पर लोड, `GET /requests/open?bbox`, public fields only) + farmer "ड्राइवर ढूँढ रहे हैं…" → "ड्राइवर मिल गया" on `/book` (`GET /orders/{id}/status`, polled every 3 s; driver details only for the order's shipper)
    - [x] Fix: an accept that lands while a re-plan is running is overwritten – N3a: one lock around plan-changing endpoints
 2. [ ] Hindi voice bot (agent tools already return order + lots + price)
-3. [ ] Start ride (live D3: used capacity from what is on board) + 15-min cancel window
+3. [x] Start ride (live D3: used capacity from what is on board) + 15-min cancel window – done 16 Dec (N3a–N3c; only real GPS left)
    - [x] N3a (16 Dec): plan lock; trip states accepted → started → delivered (`/trips/{id}/start`, `/deliver`); order status 4 states; cancel window 15 min (`settings cancel_window_min`, backend 409 "रद्द करने का समय निकल गया", driver `/trips/{id}/cancel`); countdown on `/book` and `/transporter`; fake phones 90000 00xxx; `@pytest.mark.slow`
-   - [ ] Live D3 (used capacity from what is on board) – not built
+   - [x] Live D3 – N3c (16 Dec): "रास्ते में और लोड" on `/driver` मेरी ट्रिप for a started trip (`GET /trips/{id}/more-loads`, `POST /trips/{id}/add-load`, `optimizer/live.py`): free space = capacity − on board now, inserted after the stop it is heading to, agreed stops' windows + whole-route detour cap kept, joins the same trip, agreed prices unchanged
+   - [x] N3c polish: demo speed ×10/×30/×60 on the map (`POST /trips/{id}/speed`), "आपसे पहले N पड़ाव" on the farmer card, truck "यात्रा शुरू नहीं हुई" before start, banner close saved (`POST /notices/{id}/ack`)
    - [x] Start / deliver / cancel buttons on the `/driver` screen – N3b (16 Dec): tab "मेरी ट्रिप" with Start ride, Next stop reached, Delivered, Cancel (countdown); plan and driver-mode trips
    - [x] N3b (16 Dec): demo tracking (no GPS) – `GET /trips/{id}/position` (driver + matched shippers only, 403 otherwise), `settings demo_speedup` 10, truck on `/book` and `/driver` every 3 s, "📍 मेरी गाड़ी कहाँ है?" card; driver cancel hides those loads for that vehicle only (planner + nearby + map); farmer cancel → banner "किसान ने बुकिंग रद्द की" on `/driver` (`GET /driver/trips`)
    - [ ] Real GPS (phone location) instead of the simulated position – not built

@@ -226,3 +226,17 @@ button.link { background: none; border: 0; color: var(--green-2); font-weight: 6
 .mytrip .stop-list { margin: .4rem 0; padding-left: 1.1rem; font-size: .9rem; }
 .mytrip .stop-list li.done { color: var(--muted); text-decoration: line-through; }
 .mytrip .stop-list li.next { font-weight: 700; }
+
+/* N3c: demo speed switch, live D3 panel, stops before yours */
+.speed-switch { position: absolute; left: 56px; top: 12px; z-index: 500; display: flex; align-items: center; gap: 4px;
+  background: rgba(255,255,255,0.95); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; font-size: 13px; }
+.speed-switch button { border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 3px 8px; font-weight: 600; cursor: pointer; }
+.speed-switch button.on { background: var(--green); color: #fff; border-color: var(--green); }
+.live-d3 { margin-top: .8rem; border-top: 1px dashed var(--line); padding-top: .6rem; }
+.live-d3 h3 { margin: 0 0 .4rem; font-size: 1.05rem; }
+.free-space { display: grid; gap: 4px; margin-bottom: .5rem; font-size: .92rem; }
+.free-bar { height: 10px; border-radius: 5px; background: #e3efe8; overflow: hidden; }
+.free-bar i { display: block; height: 100%; background: var(--mustard); }
+.more-load { border-left: 4px solid var(--green); padding: .6rem .7rem; margin-bottom: .5rem; }
+.more-row { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; margin: .3rem 0; flex-wrap: wrap; }
+.stops-before { margin: .3rem 0 0; font-weight: 600; color: #7a5300; }

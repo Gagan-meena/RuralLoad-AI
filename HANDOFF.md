@@ -1,4 +1,4 @@
-# HANDOFF – RuralLoad AI (updated 16 Dec 2026, session 5 – steps N1, N2, N3a, N3b done)
+# HANDOFF – RuralLoad AI (updated 16 Dec 2026, end of session 5 – steps N1, N2, N3a, N3b, N3c done)
 
 Read this first in a new chat, then **`TASKS.md`** (next-session order at the bottom), **`MEMORY.md`**
 (decisions table + log + results), **`DEMO.md`** (pitch numbers, what is not done) and **`SCOPE_V2.md`**.
@@ -38,16 +38,30 @@ Everything else is in `PRD.md`, `ARCHITECTURE.md`, `RULES.md`, `DESIGN.md`, `SEC
   vehicles are dearer than the busy cheapest ones); N1b (re-solve with costly pairs kept apart) is proposed, not agreed.
 - **Step N2 done in session 5** – request map tab on `/driver`, farmer searching → driver found on `/book`;
   `GET /requests/open`, `GET /orders/{id}/status` (driver details only for the order's shipper, `user_id` = demo login).
-- **Next-session order** (TASKS.md bottom): ~~unpool~~ (done) → ~~N2~~ (done) →
-  Hindi voice bot → start ride (live D3) + 15-min cancel window → My trips + rating → reject re-match + quota →
-  livestock click-through → farm work + driving hours → Chomu demo scenario. Then the rest of V4–V9.
+- **Step N3a done** – `PLAN_LOCK` around plan-changing endpoints; trip states proposed → accepted → started → delivered
+  (`/trips/{id}/start`, `/deliver`, `/cancel`); 15-min cancel window (`settings cancel_window_min`, 409 "रद्द करने का
+  समय निकल गया"); countdowns on `/book` and `/transporter`; fake phones 90000 00xxx; `@pytest.mark.slow`.
+- **Step N3b done** – simulated tracking (no GPS): `GET /trips/{id}/position` (driver + matched shippers only),
+  `POST /trips/{id}/arrive`, `GET /driver/trips`; `settings demo_speedup` 10; moving 🚚 + "📍 मेरी गाड़ी कहाँ है?" card
+  on `/book`; `/driver` tab मेरी ट्रिप (Start / Next stop / Delivered / Cancel); driver cancel hides those loads for that
+  vehicle only; farmer cancel → banner on `/driver`.
+- **Step N3c done (uncommitted at end of session 5)** – live D3: `optimizer/live.py`, `GET /trips/{id}/more-loads`,
+  `POST /trips/{id}/add-load` (new load joins the started trip after its next stop; agreed stops/prices unchanged);
+  re-plan leaves started/delivered trips out of the solve; speed switch ×10/×30/×60 (`POST /trips/{id}/speed`);
+  "आपसे पहले N पड़ाव"; truck "यात्रा शुरू नहीं हुई" before start; banner ack (`POST /notices/{id}/ack`).
+  The user still has to commit N3c – the message is at the end of the session-5 chat; if lost, write one from the
+  MEMORY.md log line.
+- **Next-session order** (TASKS.md bottom): ~~unpool~~ → ~~N2~~ → ~~N3a/b/c (ride states, tracking, live D3)~~ →
+  Hindi voice bot → My trips + rating → reject re-match + quota → livestock click-through → farm work + driving
+  hours → Chomu demo scenario. Then the rest of V4–V9. The user usually pastes the next step (PM assistant).
 - **Not done yet** list is at the top of `DEMO.md`.
-- Tests: `uv run pytest -q` → **64 passed** (~320 s). Quick: `uv run pytest -q -m "not slow"` → 28 passed (~2 s). Frontend `npx tsc --noEmit` + `npm run lint` clean.
-- **Git:** branch `main`, commits `2f29e71` (user, everything), `fd8ef97` (user, docs + untrack zips/eval csv),
-  `fbd671f` (assistant – made before the no-commit rule; the user may `git reset --soft HEAD~1` and redo it).
+- Tests: `uv run pytest -q` → **73 passed** (~8 min). Quick: `uv run pytest -q -m "not slow"` → 28 passed (~2 s). Frontend `npx tsc --noEmit` + `npm run lint` clean.
+- **Git:** branch `main`; latest user commits `212b75d` N1, `60dc140` N2, `759023b` N3a, `db2e122` N3b. Older:
+  `2f29e71`, `fd8ef97` (user), `fbd671f` (assistant – made before the no-commit rule).
   No remote yet; push with `gh repo create ruralload-ai --private --source=. --remote=origin --push`.
   This HANDOFF / MEMORY update is **uncommitted** – the user commits it.
-- Servers left running by session 4: backend :8000 and frontend :3000 (`npm run dev`), clean state.
+- Servers: none running at the end of session 5 (the user stopped :8000 / :3000; the assistant's test servers on
+  :8001 / :3001 were stopped). Click-tests ran on 8001/3001 (`NEXT_PUBLIC_API_URL=http://localhost:8001`).
 
 ## 2. How the user works
 
@@ -129,6 +143,7 @@ onion / potato / tomato: moving average wins (0.43 / 0.38 / 0.36).
 ## 8. Gotchas
 
 - **Race fixed (N3a):** plan-changing endpoints share one lock (`PLAN_LOCK`); a request waits while a re-plan (~10 s) runs.
+- Re-plan leaves started / delivered trips out of the solve (N3c); live D3 adds loads only after the stop the truck is heading to (`optimizer/live.py`).
 - Tracking is simulated (N3b): `demo_speedup` 10 in settings; tests move the clock and call `/arrive`. Driver cancel no longer takes the vehicle off for the day – only those loads are hidden for it.
 - `--reload` restarts the backend on every code change: in-memory bookings and accepts are gone after each edit.
 - Cancel window tests move the clock with `monkeypatch.setattr(app.main, "_now", ...)`.

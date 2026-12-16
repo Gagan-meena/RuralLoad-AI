@@ -15,6 +15,7 @@ import {
   type Vehicle,
 } from "@/lib/api";
 import { leftLabel, useSecondsLeft } from "@/lib/countdown";
+import SpeedSwitch from "./SpeedSwitch";
 
 const BookMap = dynamic(() => import("./DriverMap"), {
   ssr: false,
@@ -225,7 +226,7 @@ export default function BookingView() {
       <div className="layout">
         <div className="map-wrap">
           <BookMap locations={locations} legs={legs} marks={marks} pulse={pulse}
-            truck={pos ? { at: [pos.lat, pos.lon], label: `🚚 ${status?.drivers?.[0]?.vehicle_id ?? ""}` } : null}
+            truck={pos ? { at: [pos.lat, pos.lon], label: pos.status === "accepted" ? "यात्रा शुरू नहीं हुई · Ride not started" : `🚚 ${status?.drivers?.[0]?.vehicle_id ?? ""}` } : null}
             onPick={quote ? undefined : (id) => {
             if (byId[id]?.type === "mandi" || byId[id]?.type === "veterinary") setDrops((d) => [{ ...d[0], location_id: id }, ...d.slice(1)]);
             else setPickup(id);
@@ -234,6 +235,7 @@ export default function BookingView() {
             <span><i className="sw loaded" /> माल के साथ · Loaded</span>
             <span><i className="sw empty" /> खाली · Empty</span>
           </div>
+          {pos && <SpeedSwitch pos={pos} userId={userId} onChange={setPos} />}
         </div>
 
         <aside className="panel">
@@ -414,9 +416,13 @@ function WhereCard({ pos, name }: { pos: TripPosition; name: (id: string) => str
   else if (pos.phase === "to_drop" && pos.drop)
     text = `आपका माल मंडी से ${pos.drop.km} km दूर, ${pos.drop.eta_min} मिनट · Your goods are ${pos.drop.km} km from ${name(pos.drop.location_id)}, ${pos.drop.eta_min} min`;
   else text = "✓ आपका माल पहुँच गया · Your goods have been delivered";
+  const before = pos.stops_before ?? 0;
   return (
     <div className="card where-card" role="status">
       <div className="where-text">{text}</div>
+      {before > 0 && (pos.phase === "to_pickup" || pos.phase === "to_drop") && (
+        <p className="stops-before">आपसे पहले {before} पड़ाव · {before} stop{before > 1 ? "s" : ""} before yours</p>
+      )}
       <p className="small"><span className="track-label">{pos.label} · ×{pos.demo_speedup}</span></p>
     </div>
   );

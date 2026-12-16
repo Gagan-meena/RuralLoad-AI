@@ -545,7 +545,8 @@ export interface TripPosition {
   lon: number;
   moving: boolean;
   sim_min: number;
-  demo_speedup: number;
+  demo_speedup: number; // this trip's demo speed (×10 / ×30 / ×60)
+  speed_options: number[];
   label: string; // "डेमो ट्रैकिंग (GPS नहीं) · Demo tracking (no GPS)"
   next_stop: TrackPoint | null; // driver only
   path: [number, number][];
@@ -556,6 +557,7 @@ export interface TripPosition {
   pickup?: TrackPoint | null;
   drop?: TrackPoint | null;
   drop_name?: string;
+  stops_before?: number; // other farmers' stops before the shipper's next one
 }
 export const getTripPosition = (tripId: string, userId: string) =>
   call<TripPosition>(`/trips/${encodeURIComponent(tripId)}/position?user_id=${encodeURIComponent(userId)}`);
@@ -577,3 +579,41 @@ export interface DriverNotice { id: string; trip_id: string; shipment_ids: strin
 export const getDriverTrips = (vehicleId: string, day: string) =>
   call<{ trips: MyTrip[]; notices: DriverNotice[]; cancel_window_min: number }>(
     `/driver/trips?vehicle_id=${encodeURIComponent(vehicleId)}&day=${encodeURIComponent(day)}`);
+
+// ---------- N3c: live D3 (new loads during the ride), demo speed, notice ack ----------
+export interface MoreLoad {
+  shipment_id: string;
+  order_id: string;
+  load_type: LoadType;
+  commodity: string;
+  quantity_qtl: number;
+  pickup_id: string;
+  destinations: string[];
+  extra_km: number;
+  extra_min: number;
+  extra_cost_rs: number;
+  earnings_rs: number; // the driver gets this
+  price_rs: number; // the shipper pays this
+  solo_price_rs: number | null;
+  shipper_rating_avg?: number | null;
+  shipper_rating_count?: number;
+}
+export interface MoreLoads {
+  trip_id: string;
+  capacity_qtl: number;
+  on_board_qtl: number;
+  free_capacity_qtl: number;
+  route_km: number;
+  cap_km: number;
+  loads: MoreLoad[];
+  excluded: { shipment_id: string; reason: string }[];
+  note?: string;
+}
+export const getMoreLoads = (tripId: string, vehicleId: string) =>
+  call<MoreLoads>(`/trips/${encodeURIComponent(tripId)}/more-loads?vehicle_id=${encodeURIComponent(vehicleId)}`);
+export const addLoadToTrip = (tripId: string, vehicleId: string, shipmentId: string) =>
+  call<MyTrip>(`/trips/${encodeURIComponent(tripId)}/add-load`, post({ vehicle_id: vehicleId, shipment_id: shipmentId }));
+export const setDemoSpeed = (tripId: string, userId: string, speedup: number) =>
+  call<TripPosition>(`/trips/${encodeURIComponent(tripId)}/speed`, post({ user_id: userId, speedup }));
+export const ackNotice = (noticeId: string, vehicleId: string) =>
+  call<DriverNotice>(`/notices/${encodeURIComponent(noticeId)}/ack`, post({ vehicle_id: vehicleId }));
