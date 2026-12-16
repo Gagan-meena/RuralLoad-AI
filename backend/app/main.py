@@ -1,12 +1,14 @@
 """RuralLoad AI backend (prototype).
 
-In-memory store loaded from data pack v2.1 (data/pack/: real PMGSY locations + synthetic bookings,
+Simple app (reset 16 Dec, S1+): SQLite at data/app.db (backend/db/), created on startup.
+Older optimizer endpoints below: in-memory store loaded from data pack v2.1 (data/pack/: real PMGSY locations + synthetic bookings,
 all numbers from data/pack/reference/settings.json). PostGIS persistence comes later
 (see backend/db/schema.sql). Run from the repo root:
     uv run uvicorn app.main:app --app-dir backend --reload
 """
 import functools
 import threading
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional, Union
 
@@ -14,6 +16,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+from db.session import init_db
 from optimizer import baselines, driver, live, pdptw
 from optimizer.core import build_instance
 from optimizer.distances import haversine_km
@@ -25,7 +28,13 @@ from .orders import order_summary
 from .pack import DEMO_LABEL, MAX_DESTINATIONS, REAL_LABEL, check_pack, load_pack, public_user, shipment_record
 from .settings import animals, livestock_qtl, livestock_units, load_settings, num, vehicle_cost_rates
 
-app = FastAPI(title="RuralLoad AI", version="0.2.0")
+@asynccontextmanager
+async def lifespan(_app):
+    init_db()   # S1: SQLite app DB (data/app.db) created if missing; data survives restarts and --reload
+    yield
+
+
+app = FastAPI(title="RuralLoad AI", version="0.2.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 STATE = {"scenario": None, "plans": {}, "unavailable": {}, "cancelled": set(), "rejections": [], "next_id": 1,

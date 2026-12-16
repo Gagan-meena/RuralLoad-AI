@@ -9,3 +9,7 @@ node_modules/
 data/scrapers/.ceda_profile/
 eval/results*.csv
 *.zip
+
+# S1: app database (runtime data, not code)
+data/app.db
+data/app.db-*

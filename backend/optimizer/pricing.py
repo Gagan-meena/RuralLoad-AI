@@ -38,6 +38,19 @@ def solo_cheapest_price(inst, k, with_timing=False):
     return out if with_timing else out[:3]
 
 
+def solo_quote(inst, k):
+    """Price + breakdown for shipment k booked on its own (the simple app, S1: first come, first served,
+    no pooling): price = solo price on the cheapest compatible vehicle, same breakdown fields as shared
+    trips (fuel + driver time + wear = base; base + platform fee = price). The minimum fare is never
+    applied above the solo price, so it does not change a solo booking. None if no vehicle fits."""
+    cost, v, nodes = solo_cheapest_price(inst, k)
+    if cost is None:
+        return None
+    km = route_stats(inst, v, nodes)["km"]
+    return _breakdown(inst, k, cost, _cost_mix(inst, {"v": v, "km": km, "cost": cost}), cost, "solo",
+                      {"solo_vehicle_id": inst.vehicles[v]["id"], "solo_km": round(km, 1)})
+
+
 def return_loads_solo_cost(inst):
     """What the day's return loads would cost if each dealer booked its own trip."""
     return sum(c for k, s in enumerate(inst.shipments) if s["load_type"] == "goods"

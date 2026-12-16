@@ -2,6 +2,7 @@
 
 Before writing code, read these (all at the **repo root**; `docs/` is empty):
 
+00. `PLAN.md` – **RESET 16 Dec: simple booking app (farmer + rider, SQLite); section 0 + steps S1–S5**
 0. `HANDOFF.md` – where the last session stopped, how the user works, hard-won data facts
 0b. `SCOPE_V2.md` – the expanded plan (driver/shipper modes, pricing, anti-cheat, data pack + its known problems, step prompts V1–V9)
 1. `PRD.md` – what we are building and the non-negotiable rules

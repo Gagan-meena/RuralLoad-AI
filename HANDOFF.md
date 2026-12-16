@@ -1,4 +1,14 @@
-# HANDOFF – RuralLoad AI (updated 16 Dec 2026, session 6 – step N4a done; N1–N3c committed by the user)
+# HANDOFF – RuralLoad AI (updated 16 Dec 2026, session 6 – RESET to a simple booking app; step S1 done)
+
+> **RESET 16 Dec:** the app is now a plain "book a vehicle" app (farmer + rider, SQLite). Read **`PLAN.md`** first
+> (section 0 + steps S1–S5). The optimizer version below is history, kept as tag `v1-optimizer` (commit `f5f1654`)
+> for the pitch numbers; its code stays in the repo but is hidden from the new app.
+>
+> **S1 done (uncommitted):** `backend/db/` (models, session, seed), SQLite `data/app.db` (git-ignored, created on API
+> startup, seeded with `uv run python backend/db/seed.py`; `--reset` to start again), `app/quote.py` + `pricing.solo_quote`
+> (price of one load), tests `backend/tests/test_app_db.py`. Next: **S2** simple backend (post load, post ride, accept,
+> start, deliver, cancel). Tests now: quick 33 passed, full 78 passed in ~2 min with `uv run pytest -q -n auto`.
+
 
 Read this first in a new chat, then **`TASKS.md`** (next-session order at the bottom), **`MEMORY.md`**
 (decisions table + log + results), **`DEMO.md`** (pitch numbers, what is not done) and **`SCOPE_V2.md`**.
@@ -54,7 +64,7 @@ Everything else is in `PRD.md`, `ARCHITECTURE.md`, `RULES.md`, `DESIGN.md`, `SEC
   hi-IN, rate 0.9; all spoken texts in one place), `components/SpeakButton.tsx`; on driver cards (map, D1/D2/D3, live D3),
   farmer price card, "ड्राइवर मिल गया" (auto-speaks once, toggle "अपने-आप बोलें") and "📍 मेरी गाड़ी कहाँ है?"; spinner
   "जोड़ रहे हैं…" on live D3 add; D1/D3 loads carry `deadline_min`. Chrome here uses "Google हिन्दी" (network voice).
-  **pytest-xdist not installed** (PyPI unreachable on 16 Dec) – run `uv add --dev pytest-xdist` when online, then `uv run pytest -q -n auto`.
+  pytest-xdist added in S1: `uv run pytest -q -n auto`.
 - **Next-session order** (TASKS.md bottom): ~~unpool~~ → ~~N2~~ → ~~N3a/b/c (ride states, tracking, live D3)~~ →
   Hindi voice bot (N4a read-aloud done; voice input not) → My trips + rating → reject re-match + quota → livestock click-through → farm work + driving
   hours → Chomu demo scenario. Then the rest of V4–V9. The user usually pastes the next step (PM assistant).

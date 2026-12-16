@@ -98,7 +98,7 @@ Full spec and a ready prompt per ticket: `SCOPE_V2.md` §12. Cut order if behind
    - [x] Fix: an accept that lands while a re-plan is running is overwritten – N3a: one lock around plan-changing endpoints
 2. [ ] Hindi voice bot (agent tools already return order + lots + price)
    - [x] N4a (16 Dec): 🔊 read aloud in Hindi – `frontend/lib/speech.ts` (speechSynthesis, hi-IN, rate 0.9; all spoken texts in one place; phone digit by digit, money "1,905 रुपये"), `components/SpeakButton.tsx` on driver cards (map, D1/D2/D3, live D3), farmer price card, "ड्राइवर मिल गया" card (+ auto-speak once, toggle "अपने-आप बोलें"), "📍 मेरी गाड़ी कहाँ है?" (speaks when pressed); spinner "जोड़ रहे हैं…" on live D3 add
-   - [ ] pytest-xdist for `-n auto` – not installed: PyPI unreachable from this machine on 16 Dec (run `uv add --dev pytest-xdist` when online)
+   - [x] pytest-xdist for `-n auto` – added 16 Dec in S1 (PyPI was back): full suite 2 min 15 s instead of 8 min
    - [ ] Voice input (Hindi speech to text) + voice booking flow (T40/T41) – not started
 3. [x] Start ride (live D3: used capacity from what is on board) + 15-min cancel window – done 16 Dec (N3a–N3c; only real GPS left)
    - [x] N3a (16 Dec): plan lock; trip states accepted → started → delivered (`/trips/{id}/start`, `/deliver`); order status 4 states; cancel window 15 min (`settings cancel_window_min`, backend 409 "रद्द करने का समय निकल गया", driver `/trips/{id}/cancel`); countdown on `/book` and `/transporter`; fake phones 90000 00xxx; `@pytest.mark.slow`
@@ -112,3 +112,14 @@ Full spec and a ready prompt per ticket: `SCOPE_V2.md` §12. Cut order if behind
 6. [ ] Livestock booking click-through in the browser
 7. [ ] Farm work booking + driving-hours limit
 8. [ ] Chomu demo scenario (pack has ≤ 1 load/day on cc099 → Muhana; seed a corridor day)
+
+## RESET 16 Dec – simple booking app (see PLAN.md; old version = tag `v1-optimizer`)
+
+- [x] S1 (16 Dec): SQLite `data/app.db` (SQLModel, `backend/db/models.py`, `session.py`), created on API startup;
+  tables users / vehicles / load_requests / ride_offers / ratings; seed `uv run python backend/db/seed.py`
+  (14 users: 8 farmers incl. 3 with a vehicle + 6 riders, 9 vehicles, 12 open loads priced by `app/quote.py`);
+  tests `test_app_db.py` (5). Tag `v1-optimizer` – the user runs it.
+- [ ] S2 Simple backend: post load, post ride, accept (first come first served), start, deliver, cancel
+- [ ] S3 Login screen + farmer screens
+- [ ] S4 Rider screens (find loads map + list, "मैं ___ जा रहा हूँ", my trip)
+- [ ] S5 Tracking, rating, speaker button
