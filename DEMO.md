@@ -10,6 +10,7 @@
 - Livestock booking: works in the API and tests, not clicked through in the browser
 - Extra ML models (demand forecast, ETA, price) – roadmap only
 - Straight lines between stops, not roads (no OSRM in the demo)
+- No GPS: the truck position is simulated from the planned route ("डेमो ट्रैकिंग (GPS नहीं)", 10× speed)
 
 All shipments, users and vehicles are **demo data** (synthetic, data pack v2.1). Places come from PMGSY; the Muhana mandi point is the team's (26.8063, 75.74921 – check it on a map).
 
@@ -52,5 +53,6 @@ If someone asks: "The planner refuses a load it can't deliver on time instead of
 - `/driver` opens on veh022 (Chauru → Muhana, 1 Dec, 07:00): 3 loads on the way → "सभी स्वीकार करें" → one trip, ₹1,479. The Chomu corridor (veh021, cc099 → Muhana) has only 1 load that day.
 - `/book`: farmer, onion 10 qtl, "Add a mandi" → 6 + 4 qtl (a wrong sum shows the error) → Get price → breakdown card → Confirm. FPO 45 qtl → 2 lots, one price.
 - After Confirm: "ड्राइवर ढूँढ रहे हैं…" with a pulsing pickup and "shown to N nearby drivers" (vehicles that fit, based within 25 km – nobody is notified, the load is on their map). Accept the trip on `/transporter` (or on the driver map) → within 3 s "ड्राइवर मिल गया" with name, vehicle, rating, phone. On the found card: "रद्द करें (N मिनट बचे)" counts down 15 min; on `/transporter` (day, vehicle) the same trip shows ▶ Start ride + the same countdown. Start ride → the farmer sees "🚚 रास्ते में" and can no longer cancel (backend 409 "रद्द करने का समय निकल गया"); Delivered → "पहुँच गया".
+- Tracking (N3b, simulated, 10× speed): after the driver is found the farmer sees a 🚚 on the map (moves every 3 s once the ride starts) and "📍 मेरी गाड़ी कहाँ है?" → "ड्राइवर X km दूर, लगभग N मिनट में पहुँचेगा", after pickup "आपका माल मंडी से X km दूर, N मिनट". `/driver` → pick the driver → tab "मेरी ट्रिप" → day: Start ride, 📍 Next stop reached, ✓ Delivered, Cancel (15-min countdown). If the farmer cancels, the driver gets a red banner "किसान ने बुकिंग रद्द की".
 - `/driver` → tab "नक्शे पर लोड": every open load in view as 🌾 / 📦 / 🐄 at its village; tap → card (village only, no farmer name or phone) → Accept / Reject.
 - Restart the backend before a demo run: accepts, rejects and bookings live in memory.

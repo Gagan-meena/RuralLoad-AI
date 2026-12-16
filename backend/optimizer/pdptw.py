@@ -17,7 +17,7 @@ PERISHABLE_FACTOR = 2        # perishable produce counts double
 HORIZON_MIN = 24 * 60
 
 
-def solve(inst, time_limit_s=10, fixed=None, penalty_rs=None, max_route_km=None, initial_routes=None):
+def solve(inst, time_limit_s=10, fixed=None, penalty_rs=None, max_route_km=None, initial_routes=None, banned=None):
     """Optimise one day. `fixed` = {shipment_index: vehicle_index} forces assignments (re-planning).
     A vehicle with fixed shipments is locked: it carries only those, so an accepted trip never
     gains stops its transporter did not agree to. `penalty_rs` = {shipment_index: rupees} replaces
@@ -25,7 +25,8 @@ def solve(inst, time_limit_s=10, fixed=None, penalty_rs=None, max_route_km=None,
     Each vehicle ends at its end node (home, or `end_id` for a driver heading somewhere).
     `max_route_km` = {vehicle_index: km} caps a route's total length (driver modes: direct km + detour).
     `initial_routes` = {vehicle_index: [node, ...]}: known-feasible routes (accepted trips). Used only when the
-    first-solution heuristic finds nothing - it can fail to rebuild a pinned multi-stop trip with tight windows."""
+    first-solution heuristic finds nothing - it can fail to rebuild a pinned multi-stop trip with tight windows.
+    `banned` = {shipment_index: {vehicle_index}}: that vehicle never carries that load (the driver said no)."""
     V, ships = inst.V, inst.shipments
     n_nodes = 2 * V + 2 * len(ships)
     manager = pywrapcp.RoutingIndexManager(n_nodes, V, list(range(V)), [inst.end_node(v) for v in range(V)])
@@ -85,6 +86,7 @@ def solve(inst, time_limit_s=10, fixed=None, penalty_rs=None, max_route_km=None,
 
     solver = routing.solver()
     locked = set(fixed.values()) if fixed else set()
+    no_go = banned or {}   # {shipment: vehicles that said no}; `banned` is reused below for the per-load list
     for k, s in enumerate(ships):
         p = manager.NodeToIndex(inst.pickup_node(k))
         d = manager.NodeToIndex(inst.drop_node(k))
@@ -94,7 +96,8 @@ def solve(inst, time_limit_s=10, fixed=None, penalty_rs=None, max_route_km=None,
         time.CumulVar(p).SetRange(s["ready_min"], s["deadline_min"])
         lo, hi = inst.drop_window(k)
         time.CumulVar(d).SetRange(lo, max(lo, hi))
-        allowed = [v for v in range(V) if inst.compatible(v, k) and v not in locked]
+        allowed = [v for v in range(V) if inst.compatible(v, k) and v not in locked
+                   and v not in no_go.get(k, ())]
         if fixed and k in fixed:
             allowed = [fixed[k]]
         banned = [v for v in range(V) if v not in allowed]

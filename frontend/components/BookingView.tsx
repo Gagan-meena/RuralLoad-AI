@@ -10,8 +10,9 @@ import TopBar from "./TopBar";
 import type { DriverLeg, DriverMark } from "./DriverMap";
 import {
   cancelOrder, confirmOrder, createOrder, DEMO_LABEL, fmtTime, getLocations, getOrderStatus, getSettings, getShipments,
-  getUsers, getVehicles, km, quoteOrder, rs, shortName,
-  type LoadType, type Location, type OrderQuote, type OrderStatus, type PriceShare, type User, type Vehicle,
+  getTripPosition, getUsers, getVehicles, km, quoteOrder, rs, shortName,
+  type LoadType, type Location, type OrderQuote, type OrderStatus, type PriceShare, type TripPosition, type User,
+  type Vehicle,
 } from "@/lib/api";
 import { leftLabel, useSecondsLeft } from "@/lib/countdown";
 
@@ -63,6 +64,8 @@ export default function BookingView() {
   const [status, setStatus] = useState<OrderStatus | null>(null);
   const [cancelBy, setCancelBy] = useState<number | null>(null);   // end of the cancel window (ms), from the server
   const cancelLeft = useSecondsLeft(cancelBy);
+  const [pos, setPos] = useState<TripPosition | null>(null);   // demo tracking (no GPS)
+  const [showWhere, setShowWhere] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -153,6 +156,11 @@ export default function BookingView() {
           setStatus(s);
           setCancelBy(s.cancel_left_s != null ? Date.now() + s.cancel_left_s * 1000 : null);
         }
+        const tripId = s.drivers?.[0]?.trip_id;
+        if (tripId && s.status !== "searching") {
+          const p = await getTripPosition(tripId, userId);   // the truck moves every 3 s
+          if (!stop) setPos(p);
+        } else if (!stop) setPos(null);
         if (s.status === "delivered") stop = true;
       } catch (e) {
         if (!stop) setError((e as Error).message);
@@ -170,6 +178,8 @@ export default function BookingView() {
       await cancelOrder(quote.order.order_id);
       setQuote(null);
       setStatus(null);
+      setPos(null);
+      setShowWhere(false);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -214,7 +224,9 @@ export default function BookingView() {
       <div className="banner"><span>{DEMO_LABEL}: users, vehicles and other loads are synthetic. Places: Real (PMGSY). Prices from settings.json.</span></div>
       <div className="layout">
         <div className="map-wrap">
-          <BookMap locations={locations} legs={legs} marks={marks} pulse={pulse} onPick={quote ? undefined : (id) => {
+          <BookMap locations={locations} legs={legs} marks={marks} pulse={pulse}
+            truck={pos ? { at: [pos.lat, pos.lon], label: `🚚 ${status?.drivers?.[0]?.vehicle_id ?? ""}` } : null}
+            onPick={quote ? undefined : (id) => {
             if (byId[id]?.type === "mandi" || byId[id]?.type === "veterinary") setDrops((d) => [{ ...d[0], location_id: id }, ...d.slice(1)]);
             else setPickup(id);
           }} />
@@ -342,6 +354,12 @@ export default function BookingView() {
                         {d.phone && <a className="big accept call" href={`tel:${d.phone}`}>📞 {d.phone}</a>}
                       </div>
                     ))}
+                    {pos && (
+                      <button className="big accept where-btn" onClick={() => setShowWhere((x) => !x)}>
+                        📍 मेरी गाड़ी कहाँ है? · Where is my vehicle?
+                      </button>
+                    )}
+                    {pos && showWhere && <WhereCard pos={pos} name={name} />}
                     {status.can_cancel && cancelLeft != null && cancelLeft > 0 && (
                       <button className="big plain cancel-window" onClick={cancel} disabled={busy !== null}>
                         {busy === "cancel" ? "…" : `रद्द करें (${leftLabel(cancelLeft)}) · Cancel`}
@@ -383,6 +401,23 @@ export default function BookingView() {
           )}
         </aside>
       </div>
+    </div>
+  );
+}
+
+/** "Where is my vehicle?" – simulated position (demo tracking, no GPS); minutes are demo minutes. */
+function WhereCard({ pos, name }: { pos: TripPosition; name: (id: string) => string }) {
+  let text: string;
+  if (pos.phase === "not_started") text = "ड्राइवर ने अभी यात्रा शुरू नहीं की · The driver has not started the ride yet";
+  else if (pos.phase === "to_pickup" && pos.pickup)
+    text = `ड्राइवर ${pos.pickup.km} km दूर, लगभग ${pos.pickup.eta_min} मिनट में पहुँचेगा · Driver is ${pos.pickup.km} km away, about ${pos.pickup.eta_min} min`;
+  else if (pos.phase === "to_drop" && pos.drop)
+    text = `आपका माल मंडी से ${pos.drop.km} km दूर, ${pos.drop.eta_min} मिनट · Your goods are ${pos.drop.km} km from ${name(pos.drop.location_id)}, ${pos.drop.eta_min} min`;
+  else text = "✓ आपका माल पहुँच गया · Your goods have been delivered";
+  return (
+    <div className="card where-card" role="status">
+      <div className="where-text">{text}</div>
+      <p className="small"><span className="track-label">{pos.label} · ×{pos.demo_speedup}</span></p>
     </div>
   );
 }

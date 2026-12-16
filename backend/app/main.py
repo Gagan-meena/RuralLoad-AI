@@ -31,7 +31,8 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 STATE = {"scenario": None, "plans": {}, "unavailable": {}, "cancelled": set(), "rejections": [], "next_id": 1,
          "driver_trips": [],          # D1/D2/D3 trips a driver asked for (proposed -> accepted via /trips/{id}/accept)
          "load_rejections": set(),    # (day, vehicle_id, shipment_id): load hidden for that vehicle, no penalty
-         "confirmed_orders": set()}   # orders whose shipper pressed Confirm on the quoted price (RULES rule 3)
+         "confirmed_orders": set(),   # orders whose shipper pressed Confirm on the quoted price (RULES rule 3)
+         "driver_notices": []}        # e.g. "the farmer cancelled" banners for a vehicle's driver
 
 # Trip life: proposed -> accepted -> started -> delivered (or rejected before accept, cancelled within the window).
 COMMITTED = ("accepted", "started", "delivered")   # a driver has said yes: the loads are taken
@@ -637,9 +638,12 @@ def _run(day, method, time_limit, fixed_by_id=None, without_return_loads=False, 
                          for sid, act in stops if sid in kidx and vid in vidx]
                 initial[vidx.get(vid)] = list(dict.fromkeys(nodes))
             initial.pop(None, None)
-        routes, unserved, metrics = pdptw.solve(inst, time_limit_s=time_limit, fixed=fixed, initial_routes=initial)
+        banned = _banned(day, inst)
+        routes, unserved, metrics = pdptw.solve(inst, time_limit_s=time_limit, fixed=fixed, initial_routes=initial,
+                                                banned=banned)
         # split shared trips that cost more than their shippers' solos (accepted trips stay)
-        routes, unserved, metrics, _ = unpool(inst, routes, unserved, locked=set(fixed.values()) if fixed else ())
+        routes, unserved, metrics, _ = unpool(inst, routes, unserved, locked=set(fixed.values()) if fixed else (),
+                                              banned=banned)
     elif method == "fcfs":
         routes, unserved, metrics = baselines.fcfs(inst)
     else:
@@ -788,8 +792,9 @@ def deliver_trip(trip_id: str, body: DriverActIn):
 @_locked
 def cancel_trip(trip_id: str, body: DriverActIn):
     """The driver backs out of an ACCEPTED trip: only within cancel_window_min of accepting, never after start
-    (409 otherwise). Before accept use /reject (free). Plan trips: the vehicle is off for the day and the loads
-    are re-planned, as for a reject. Driver-mode trips: the loads are open again."""
+    (409 otherwise). Before accept use /reject (free). Those loads are hidden for this vehicle only (like a load
+    reject); the vehicle stays available for other loads. Plan trips: the loads are re-planned on other vehicles.
+    Driver-mode trips: the loads are open again for other drivers."""
     plan, t = _own_trip(trip_id, body)
     if t["status"] == "proposed":
         raise HTTPException(409, "Not accepted yet: use reject (free)")
@@ -800,10 +805,176 @@ def cancel_trip(trip_id: str, body: DriverActIn):
     STATE["rejections"].append({"day": plan["day"] if plan else t["day"], "trip_id": trip_id, "vehicle_id": t["vehicle_id"],
                                 "shipment_ids": t["shipment_ids"], "by_role": "driver", "kind": "cancel_after_accept",
                                 "reason": None, "at": t["cancelled_at"]})
+    day = plan["day"] if plan else t["day"]
+    for sid in t["shipment_ids"]:
+        STATE["load_rejections"].add((day, t["vehicle_id"], sid))
     if plan is None:
         return t
-    STATE["unavailable"].setdefault(plan["day"], set()).add(t["vehicle_id"])
-    return _replan(plan["day"], reason=f"{t['vehicle_id']} cancelled accepted trip {trip_id}") | {"cancelled_trip_id": trip_id}
+    return _replan(day, reason=f"{t['vehicle_id']} cancelled accepted trip {trip_id}") | {"cancelled_trip_id": trip_id}
+
+
+def _shipper_cancelled(s):
+    """A shipper cancels a load that a driver already accepted (within the window): tell that driver, and take
+    the load off a driver-mode trip (plan trips lose it in the re-plan)."""
+    t = _committed_trip_for(s["day"], s["id"])
+    if t is None:
+        return
+    STATE["driver_notices"].append({"id": _next("n"), "day": s["day"], "vehicle_id": t["vehicle_id"], "trip_id": t["id"],
+                                    "shipment_ids": [s["id"]], "kind": "shipper_cancelled", "at": _stamp(),
+                                    "text": "किसान ने बुकिंग रद्द की · The farmer cancelled the booking"})
+    if t["id"].startswith("drv"):
+        t["shipment_ids"] = [x for x in t["shipment_ids"] if x != s["id"]]
+        t["stops"] = [st for st in t["stops"] if st["shipment_id"] != s["id"]]
+        t.get("price_shares", {}).pop(s["id"], None)
+        t["earnings_rs"] = sum(b["base_rs"] for b in t.get("price_shares", {}).values())
+        if not t["shipment_ids"]:
+            t["status"], t["cancelled_at"], t["cancelled_by"] = "cancelled", _stamp(), "shipper"
+
+
+def _banned(day, inst):
+    """{shipment index: {vehicle index}} from load rejects and driver cancels: that vehicle never gets that load."""
+    vidx = {v["id"]: i for i, v in enumerate(inst.vehicles)}
+    kidx = {s["id"]: k for k, s in enumerate(inst.shipments)}
+    out = {}
+    for d, vid, sid in STATE["load_rejections"]:
+        if d == day and vid in vidx and sid in kidx:
+            out.setdefault(kidx[sid], set()).add(vidx[vid])
+    return out
+
+
+# ---------- simulated tracking (N3b): no GPS, the truck follows the planned trip at demo speed ----------
+TRACK_LABEL = "डेमो ट्रैकिंग (GPS नहीं) · Demo tracking (no GPS)"
+
+
+def _trip_timeline(t):
+    """Points start -> stops -> end with simulated arrival minutes from the start of the ride and leg km.
+    A leg takes straight-line km x road factor / fallback speed; where the plan waits (ready times), the truck
+    waits at the stop and then drives, arriving at the planned gap."""
+    sc, v = scenario(), _vehicle(t["vehicle_id"])
+    locs = {l["id"]: l for l in sc["locations"]}
+    road, speed = sc["routing"]["road_factor"], sc["routing"]["speed_kmph"]
+    start = t.get("from_id") or v["home_id"]
+    end = t.get("to_id") or v.get("end_id") or v["home_id"]
+    pts = [{"location_id": start, "action": "start"}] + [dict(st) for st in t["stops"]] + [{"location_id": end, "action": "end"}]
+    for p in pts:
+        p["lat"], p["lon"], p["name"] = locs[p["location_id"]]["lat"], locs[p["location_id"]]["lon"], locs[p["location_id"]]["name"]
+    service = 15
+    legs_km = [haversine_km((a["lat"], a["lon"]), (b["lat"], b["lon"])) * road for a, b in zip(pts, pts[1:])]
+    travel = [km / speed * 60 for km in legs_km]
+    arr = [0.0]
+    for i in range(1, len(pts)):
+        prev, cur = pts[i - 1], pts[i]
+        gap = cur.get("eta_min") - prev.get("eta_min") if i > 1 and cur.get("eta_min") is not None \
+            and prev.get("eta_min") is not None else 0
+        dwell = service if i > 1 else 0
+        arr.append(arr[-1] + max(gap, dwell + travel[i - 1]))
+    return pts, legs_km, travel, arr
+
+
+def _sim_minutes(t, arr):
+    """Simulated ride minutes: real minutes since start x demo_speedup (+ jumps from 'next stop reached')."""
+    if t["status"] == "delivered":
+        return arr[-1]
+    if t["status"] != "started":
+        return 0.0
+    real = (_now() - datetime.fromisoformat(t["started_at"])).total_seconds() / 60
+    return min(real * num(settings()["demo_speedup"]) + t.get("sim_offset_min", 0.0), arr[-1])
+
+
+def _where(pts, legs_km, travel, arr, s):
+    """(lat, lon, leg index i, fraction of leg i driven, moving)."""
+    for i in range(len(pts) - 1):
+        depart = arr[i + 1] - travel[i]
+        if s < depart:
+            return pts[i]["lat"], pts[i]["lon"], i, 0.0, False
+        if s < arr[i + 1]:
+            f = (s - depart) / travel[i] if travel[i] else 1.0
+            a, b = pts[i], pts[i + 1]
+            return a["lat"] + f * (b["lat"] - a["lat"]), a["lon"] + f * (b["lon"] - a["lon"]), i, f, True
+    return pts[-1]["lat"], pts[-1]["lon"], len(pts) - 1, 0.0, False
+
+
+def _to(j, i, f, legs_km, arr, s, pts):
+    """km along the route and simulated minutes from the current place to point j (None once passed)."""
+    if arr[j] <= s:
+        return None
+    km = (1 - f) * legs_km[i] + sum(legs_km[i + 1:j]) if i < j else 0.0
+    return {"location_id": pts[j]["location_id"], "name": pts[j]["name"], "action": pts[j]["action"],
+            "km": round(km, 1), "eta_min": round(arr[j] - s)}
+
+
+def _position(t, role, user_id):
+    pts, legs_km, travel, arr = _trip_timeline(t)
+    s = _sim_minutes(t, arr)
+    lat, lon, i, f, moving = _where(pts, legs_km, travel, arr, s)
+    nxt = next((j for j in range(1, len(pts) - 1) if arr[j] > s), None)
+    out = {"trip_id": t["id"], "status": t["status"], "lat": round(lat, 6), "lon": round(lon, 6), "moving": moving,
+           "sim_min": round(s, 1), "demo_speedup": num(settings()["demo_speedup"]), "label": TRACK_LABEL,
+           "next_stop": _to(nxt, i, f, legs_km, arr, s, pts) if nxt is not None else None,
+           "path": [[p["lat"], p["lon"]] for p in pts], "for": role}
+    if role == "driver":
+        out["stops_done"] = sum(1 for j in range(1, len(pts) - 1) if arr[j] <= s)
+        out["stops_total"] = len(pts) - 2
+    else:   # the shipper: only their own pickup and drop, nothing about the other loads
+        out["next_stop"] = None
+        mine = {x for x in t["shipment_ids"] if _shipment(x).get("shipper_id") == user_id}
+        p = next(j for j in range(1, len(pts) - 1) if pts[j]["action"] == "pickup" and pts[j]["shipment_id"] in mine)
+        d = max(j for j in range(1, len(pts) - 1) if pts[j]["action"] == "drop" and pts[j]["shipment_id"] in mine)
+        out["pickup"], out["drop"] = _to(p, i, f, legs_km, arr, s, pts), _to(d, i, f, legs_km, arr, s, pts)
+        out["phase"] = "not_started" if t["status"] == "accepted" else "to_pickup" if out["pickup"] else \
+            "to_drop" if out["drop"] else "delivered"
+        out["drop_name"] = pts[d]["name"]
+    return out
+
+
+def _shipment(sid):
+    return next((s for s in scenario()["shipments"] if s["id"] == sid), {})
+
+
+@app.get("/trips/{trip_id}/position")
+def trip_position(trip_id: str, user_id: str):
+    """Simulated position of a committed trip (demo tracking, no GPS): moves along the trip from started_at at
+    demo_speedup x real time. Only the trip's driver and the shippers of its loads may ask (403 otherwise).
+    The shipper gets km / ETA (simulated minutes) to their pickup before it, then to their drop."""
+    _, t = _find_trip(trip_id)
+    v = _vehicle(t["vehicle_id"])
+    if user_id == v.get("driver_id"):
+        role = "driver"
+    elif any(_shipment(x).get("shipper_id") == user_id for x in t["shipment_ids"]):
+        role = "shipper"
+    else:
+        raise HTTPException(403, "Only the trip's driver and its shippers can see where the vehicle is")
+    if t["status"] not in COMMITTED:
+        raise HTTPException(409, f"Trip is {t['status']}")
+    return _position(t, role, user_id)
+
+
+@app.post("/trips/{trip_id}/arrive")
+@_locked
+def arrive_next_stop(trip_id: str, body: DriverActIn):
+    """Driver: 'next stop reached' - the simulated truck jumps to its next stop (demo control, no GPS)."""
+    _, t = _own_trip(trip_id, body)
+    if t["status"] != "started":
+        raise HTTPException(409, f"Trip is {t['status']}: start the ride first")
+    pts, legs_km, travel, arr = _trip_timeline(t)
+    s = _sim_minutes(t, arr)
+    nxt = next((j for j in range(1, len(pts) - 1) if arr[j] > s + 0.01), None)
+    if nxt is None:
+        raise HTTPException(409, "No more stops: press Delivered")
+    t["sim_offset_min"] = t.get("sim_offset_min", 0.0) + arr[nxt] - s
+    return _position(t, "driver", _vehicle(t["vehicle_id"]).get("driver_id"))
+
+
+@app.get("/driver/trips")
+def driver_trips(vehicle_id: str, day: str):
+    """The driver's own trips of the day that he said yes to (plan and driver-mode), newest first, plus notices
+    such as 'the farmer cancelled the booking'."""
+    _vehicle(vehicle_id)
+    plan = STATE["plans"].get(day)
+    mine = [t for t in (plan["trips"] if plan else []) if t["vehicle_id"] == vehicle_id and t["status"] in COMMITTED]
+    mine += [t for t in STATE["driver_trips"] if t["day"] == day and t["vehicle_id"] == vehicle_id and t["status"] in COMMITTED]
+    notices = [n for n in STATE["driver_notices"] if n["day"] == day and n["vehicle_id"] == vehicle_id]
+    return {"trips": mine[::-1], "notices": notices[::-1], "cancel_window_min": num(settings()["cancel_window_min"])}
 
 
 @app.get("/rejections")
@@ -873,6 +1044,7 @@ def cancel_order(order_id: str):
     for s in lots:
         _check_cancel(_committed_trip_for(s["day"], s["id"]))
     for s in lots:
+        _shipper_cancelled(s)
         STATE["cancelled"].add(s["id"])
     STATE["confirmed_orders"].discard(order_id)
     day = lots[0]["day"]
@@ -888,6 +1060,7 @@ def cancel_shipment(shipment_id: str):
     if not s:
         raise HTTPException(404, "Shipment not found")
     _check_cancel(_committed_trip_for(s["day"], shipment_id))
+    _shipper_cancelled(s)
     STATE["cancelled"].add(shipment_id)
     return _replan(s["day"], reason=f"shipment {shipment_id} cancelled") if s["day"] in STATE["plans"] \
         else {"cancelled": shipment_id}

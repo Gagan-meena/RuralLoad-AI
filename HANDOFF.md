@@ -1,4 +1,4 @@
-# HANDOFF – RuralLoad AI (updated 16 Dec 2026, session 5 – steps N1, N2, N3a done)
+# HANDOFF – RuralLoad AI (updated 16 Dec 2026, session 5 – steps N1, N2, N3a, N3b done)
 
 Read this first in a new chat, then **`TASKS.md`** (next-session order at the bottom), **`MEMORY.md`**
 (decisions table + log + results), **`DEMO.md`** (pitch numbers, what is not done) and **`SCOPE_V2.md`**.
@@ -129,6 +129,7 @@ onion / potato / tomato: moving average wins (0.43 / 0.38 / 0.36).
 ## 8. Gotchas
 
 - **Race fixed (N3a):** plan-changing endpoints share one lock (`PLAN_LOCK`); a request waits while a re-plan (~10 s) runs.
+- Tracking is simulated (N3b): `demo_speedup` 10 in settings; tests move the clock and call `/arrive`. Driver cancel no longer takes the vehicle off for the day – only those loads are hidden for it.
 - `--reload` restarts the backend on every code change: in-memory bookings and accepts are gone after each edit.
 - Cancel window tests move the clock with `monkeypatch.setattr(app.main, "_now", ...)`.
 - Backend since session 5 runs with `--reload` (started by the assistant at the user's request).

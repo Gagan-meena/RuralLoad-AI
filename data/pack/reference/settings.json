@@ -291,6 +291,11 @@
     "assumption": true,
     "note": "D1/D3 default: extra km a driver accepts to take a load on the way; nearby_radius_km: a request is shown to drivers whose vehicle is based within this road distance of the pickup (N2 'drivers asked')"
   },
+  "demo_speedup": {
+    "value": 10,
+    "assumption": true,
+    "note": "Demo tracking (no GPS): the simulated truck moves this many times faster than real time (10 real min = 100 demo min)."
+  },
   "cancel_window_min": {
     "value": 15,
     "assumption": true,

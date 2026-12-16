@@ -214,3 +214,15 @@ button.link { background: none; border: 0; color: var(--green-2); font-weight: 6
 .found-card .driver-name, .search-card .driver-name { font-size: 1.4rem; font-weight: 700; }
 .found-card a.call { display: block; text-align: center; text-decoration: none; margin-top: .6rem; }
 .req-legend .pin { display: inline-block; width: 18px; text-align: center; }
+
+/* N3b: demo tracking truck, "where is my vehicle" card, driver's trip panel */
+.truck-pin { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 22px;
+  background: #fff; border: 3px solid var(--mustard); box-shadow: 0 2px 6px rgba(0,0,0,.35); transition: transform .3s; }
+.track-label { display: inline-block; font-size: .8rem; background: #fbf1dc; color: #7a5300; border-radius: 4px; padding: 2px 6px; }
+.where-card { border-left: 4px solid var(--mustard); }
+.where-card .where-text { font-size: 1.25rem; font-weight: 700; line-height: 1.35; }
+.banner-warn { background: #fde7e4; color: var(--red); border: 1px solid #f3b9b2; border-radius: 8px; padding: .6rem .8rem;
+  display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-weight: 600; }
+.mytrip .stop-list { margin: .4rem 0; padding-left: 1.1rem; font-size: .9rem; }
+.mytrip .stop-list li.done { color: var(--muted); text-decoration: line-through; }
+.mytrip .stop-list li.next { font-weight: 700; }

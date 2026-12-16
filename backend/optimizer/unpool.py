@@ -19,7 +19,7 @@ from .core import path_cost, stops_from_nodes, summarize
 from .pricing import solo_cheapest_price, solo_on_time
 
 
-def unpool(inst, routes, unserved, locked=(), method="ortools"):
+def unpool(inst, routes, unserved, locked=(), method="ortools", banned=None):
     """Returns (routes, unserved, metrics, report). `report` lists one entry per trip looked at that
     cost more than its solos: {"vehicle_id", "shipment_ids", "trip_cost_rs", "solo_sum_rs",
     "split": bool, "why" (when kept), "new_cost_rs" (when split)}."""
@@ -46,7 +46,7 @@ def unpool(inst, routes, unserved, locked=(), method="ortools"):
         for k in sorted(r["shipments"], key=lambda k: -solo_cheapest_price(inst, k)[0]):
             nodes = [inst.pickup_node(k), inst.drop_node(k)]
             cands = [(path_cost(inst, v, nodes), v) for v in pool
-                     if inst.compatible(v, k) and solo_on_time(inst, v, k)]
+                     if inst.compatible(v, k) and solo_on_time(inst, v, k) and v not in (banned or {}).get(k, ())]
             if not cands:
                 why = f"no free vehicle for {inst.shipments[k]['id']}"
                 break

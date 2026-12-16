@@ -529,3 +529,51 @@ const driverAct = (act: "start" | "deliver" | "cancel") => (tripId: string, vehi
 export const startTrip = driverAct("start");
 export const deliverTrip = driverAct("deliver");
 export const cancelTrip = driverAct("cancel");
+
+// ---------- N3b: demo tracking (no GPS), driver's own trips ----------
+export interface TrackPoint {
+  location_id: string;
+  name: string;
+  action: string;
+  km: number; // along the route from where the truck is now
+  eta_min: number; // simulated minutes
+}
+export interface TripPosition {
+  trip_id: string;
+  status: TripStatus;
+  lat: number;
+  lon: number;
+  moving: boolean;
+  sim_min: number;
+  demo_speedup: number;
+  label: string; // "डेमो ट्रैकिंग (GPS नहीं) · Demo tracking (no GPS)"
+  next_stop: TrackPoint | null; // driver only
+  path: [number, number][];
+  for: "driver" | "shipper";
+  stops_done?: number;
+  stops_total?: number;
+  phase?: "not_started" | "to_pickup" | "to_drop" | "delivered"; // shipper only
+  pickup?: TrackPoint | null;
+  drop?: TrackPoint | null;
+  drop_name?: string;
+}
+export const getTripPosition = (tripId: string, userId: string) =>
+  call<TripPosition>(`/trips/${encodeURIComponent(tripId)}/position?user_id=${encodeURIComponent(userId)}`);
+export const arriveNextStop = (tripId: string, vehicleId: string) =>
+  call<TripPosition>(`/trips/${encodeURIComponent(tripId)}/arrive`, post({ vehicle_id: vehicleId }));
+export interface MyTrip {
+  id: string;
+  vehicle_id: string;
+  status: TripStatus;
+  stops: Stop[];
+  shipment_ids: string[];
+  cancel_until?: string;
+  earnings_rs?: number; // driver-mode trips
+  money?: TripMoney; // plan trips: driver_gets_rs
+  from_id?: string;
+  to_id?: string;
+}
+export interface DriverNotice { id: string; trip_id: string; shipment_ids: string[]; kind: string; text: string; at: string }
+export const getDriverTrips = (vehicleId: string, day: string) =>
+  call<{ trips: MyTrip[]; notices: DriverNotice[]; cancel_window_min: number }>(
+    `/driver/trips?vehicle_id=${encodeURIComponent(vehicleId)}&day=${encodeURIComponent(day)}`);

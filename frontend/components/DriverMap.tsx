@@ -56,6 +56,7 @@ const requestIcon = (r: OpenRequest, selected: boolean) =>
     iconSize: [34, 34],
     iconAnchor: [17, 17],
   });
+const truckIcon = L.divIcon({ className: "", html: '<div class="truck-pin">🚚</div>', iconSize: [40, 40], iconAnchor: [20, 20] });
 const pulseIcon = L.divIcon({ className: "", html: '<div class="pulse-pin"><i></i></div>', iconSize: [24, 24], iconAnchor: [12, 12] });
 
 /** Several requests from one village: fan them out a little so each can be tapped. */
@@ -89,9 +90,10 @@ interface Props {
   onRequest?: (id: string) => void;
   onBounds?: (bbox: string) => void;
   pulse?: [number, number] | null;
+  truck?: { at: [number, number]; label: string } | null;   // demo tracking (no GPS)
 }
 
-export default function DriverMap({ locations, legs, marks, onPick, requests, selected, onRequest, onBounds, pulse }: Props) {
+export default function DriverMap({ locations, legs, marks, onPick, requests, selected, onRequest, onBounds, pulse, truck }: Props) {
   const pts = pulse ? [...marks.map((m) => m.at), pulse] : marks.map((m) => m.at);
   return (
     <MapContainer center={[26.95, 75.6]} zoom={10} className="map" scrollWheelZoom>
@@ -130,6 +132,11 @@ export default function DriverMap({ locations, legs, marks, onPick, requests, se
         </Marker>
       ))}
       {pulse && <Marker position={pulse} icon={pulseIcon} />}
+      {truck && (
+        <Marker position={truck.at} icon={truckIcon} zIndexOffset={2000}>
+          <Tooltip direction="top" offset={[0, -16]} permanent className="town-label">{truck.label}</Tooltip>
+        </Marker>
+      )}
       {marks.map((m, i) => (
         <CircleMarker key={`m-${i}`} center={m.at} radius={MARK[m.kind].radius} pathOptions={MARK[m.kind]}>
           <Tooltip direction="top" permanent={m.kind === "start" || m.kind === "end"} className="town-label">

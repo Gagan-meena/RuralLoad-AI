@@ -100,7 +100,9 @@ Full spec and a ready prompt per ticket: `SCOPE_V2.md` §12. Cut order if behind
 3. [ ] Start ride (live D3: used capacity from what is on board) + 15-min cancel window
    - [x] N3a (16 Dec): plan lock; trip states accepted → started → delivered (`/trips/{id}/start`, `/deliver`); order status 4 states; cancel window 15 min (`settings cancel_window_min`, backend 409 "रद्द करने का समय निकल गया", driver `/trips/{id}/cancel`); countdown on `/book` and `/transporter`; fake phones 90000 00xxx; `@pytest.mark.slow`
    - [ ] Live D3 (used capacity from what is on board) – not built
-   - [ ] Start / deliver / cancel buttons on the `/driver` screen for driver-mode trips (only on `/transporter` now)
+   - [x] Start / deliver / cancel buttons on the `/driver` screen – N3b (16 Dec): tab "मेरी ट्रिप" with Start ride, Next stop reached, Delivered, Cancel (countdown); plan and driver-mode trips
+   - [x] N3b (16 Dec): demo tracking (no GPS) – `GET /trips/{id}/position` (driver + matched shippers only, 403 otherwise), `settings demo_speedup` 10, truck on `/book` and `/driver` every 3 s, "📍 मेरी गाड़ी कहाँ है?" card; driver cancel hides those loads for that vehicle only (planner + nearby + map); farmer cancel → banner "किसान ने बुकिंग रद्द की" on `/driver` (`GET /driver/trips`)
+   - [ ] Real GPS (phone location) instead of the simulated position – not built
 4. [ ] My trips (shipper and driver) + rating after delivery, ratings both ways
 5. [ ] Reject → re-match the load; farmer quota in booking
 6. [ ] Livestock booking click-through in the browser
