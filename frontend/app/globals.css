@@ -357,3 +357,26 @@ button.link { background: none; border: 0; color: var(--green-2); font-weight: 6
 .v2-progress { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
 .v2-progress i { display: block; height: 100%; background: var(--green); transition: width .8s; }
 .v2-card .speak { margin-top: 2px; }
+/* S6 empty vehicle, demo reset */
+.v2-empty-cta { flex-direction: row; align-items: center; gap: 14px; text-decoration: none; color: inherit;
+  border: 2px solid var(--green); background: #f1f7f3; }
+.v2-empty-cta > span:last-child { display: flex; flex-direction: column; gap: 2px; }
+.v2-empty-cta b { font-size: 19px; color: var(--green); }
+.v2-empty-cta small { font-size: 13px; }
+.v2-empty-cta-icon { font-size: 36px; }
+.v2-empty-intro { gap: 4px; }
+.v2-drive-note { display: block; text-decoration: none; }
+.v2-reset { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; }
+.v2-reset-link { background: none; border: 0; padding: 6px 0; cursor: pointer; color: var(--muted); font-size: 14px; text-align: left; }
+.v2-btn-danger { background: #b3261e; color: #fff; }
+/* S7a forecast card */
+.v2-forecast summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; cursor: pointer; list-style: none; }
+.v2-ai-tag { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #ece6fb; color: #4b2f9e; }
+.v2-forecast-hint { margin: 0; font-weight: 600; }
+.v2-forecast-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.v2-forecast-list li { display: grid; grid-template-columns: 1.1fr 1fr 1.3fr; gap: 6px; align-items: center; font-size: 14px; }
+.v2-forecast-list small { color: var(--muted); font-size: 11px; }
+.v2-level { font-weight: 700; }
+.v2-level.busy { color: #b3261e; }
+.v2-level.quiet { color: var(--muted); }
+.v2-forecast-note { font-size: 12px; line-height: 1.45; margin: 0; }

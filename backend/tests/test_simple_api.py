@@ -225,3 +225,57 @@ def test_s5_voice_time_words(api):
     assert o["when"] == "2026-12-28T07:00" and o["quantity_qtl"] == 10 and "from" in o["missing"]
     assert api.post("/v2/voice", json={"text": "शाम 5 बजे", "mode": "rider"}).json()["when"] == "2026-12-27T17:00"
     assert api.post("/v2/voice", json={"text": "x", "mode": "boss"}).status_code == 422
+
+
+# ---------- S6: demo reset, farmer's empty vehicle ----------
+def test_s6_demo_reset_restores_the_seed(api, monkeypatch):
+    farmer, riders = users(api)
+    lid = api.get("/v2/loads/open").json()[0]["id"]
+    api.post(f"/v2/loads/{lid}/accept", json={"rider_id": riders[0]["id"], "vehicle_id": riders[0]["vehicles"][0]["id"]})
+    api.post("/v2/loads", json={"farmer_id": farmer["id"], "pickup_id": "v446969", "drop_id": "mandi-muhana",
+                                "item": "onion", "quantity_qtl": 3})
+    assert api.post("/v2/demo/reset", json={"confirm": "yes"}).status_code == 422          # needs the word
+    out = api.post("/v2/demo/reset", json={"confirm": "RESET"}).json()
+    assert (out["users"], out["vehicles"], out["open_loads"], out["load_requests"], out["ride_offers"], out["ratings"]) \
+        == (14, 9, 12, 12, 0, 0)
+    opened = api.get("/v2/loads/open").json()
+    assert sorted(x["id"] for x in opened) == list(range(1, 13))                           # ids start again at 1
+    assert api.post("/v2/login", json={"phone": "9000000001"}).status_code == 200
+    monkeypatch.setenv("RURALLOAD_ALLOW_RESET", "0")
+    assert api.post("/v2/demo/reset", json={"confirm": "RESET"}).status_code == 403
+
+
+def test_s6_reset_refuses_real_users(api):
+    import sqlite3
+    c = sqlite3.connect(api.path)
+    c.execute("update users set is_synthetic = 0 where id = 1")
+    c.commit()
+    assert api.post("/v2/demo/reset", json={"confirm": "RESET"}).status_code == 409
+    assert len(api.get("/v2/users").json()) == 14
+
+
+def test_s6_farmer_with_vehicle_offers_empty_ride_and_takes_a_load(api):
+    owner = api.post("/v2/login", json={"phone": "9000000001"}).json()                     # Suresh Yadav, pickup 15 qtl
+    assert owner["roles"] == ["farmer", "rider"] and owner["vehicles"]
+    ride = api.post("/v2/rides", json={"user_id": owner["id"], "vehicle_id": owner["vehicles"][0]["id"],
+                                       "from_id": owner["village_id"], "to_id": "mandi-muhana", "free_qtl": 15}).json()
+    on_way = api.get(f"/v2/rides/{ride['id']}/loads").json()["loads"]
+    assert on_way and all(x["farmer_id"] != owner["id"] for x in on_way)                   # never his own loads
+    x = on_way[0]
+    got = api.post(f"/v2/loads/{x['id']}/accept", json={"rider_id": owner["id"], "vehicle_id": owner["vehicles"][0]["id"]})
+    assert got.status_code == 200 and got.json()["status"] == "accepted"
+    mine = api.get(f"/v2/loads/mine?user_id={owner['id']}").json()
+    assert any(m["id"] == x["id"] and m["rider_id"] == owner["id"] for m in mine)          # shows up as his trip
+
+
+# ---------- S7a: forecast ----------
+def test_s7a_forecast_uses_the_tested_method_and_labels_synthetic(api):
+    f = api.get("/v2/forecast").json()
+    assert f["available"] and f["synthetic"] and f["real_data_until"] == "2025-11-02" and f["synthetic_weeks"] > 50
+    by = {c["crop"]: c for c in f["crops"]}
+    assert set(by) == {"wheat", "mustard", "bajra", "onion", "potato", "tomato"}
+    assert by["wheat"]["method"] == "xgboost" and by["onion"]["method"] == "moving_average_4w"   # per real back-test
+    assert all(len(c["weeks"]) == 4 and all(w["tonnes"] >= 0 for w in c["weeks"]) for c in f["crops"])
+    assert all(c["level"] in ("busy", "normal", "quiet") and 0 < c["model_wape"] < 1 for c in f["crops"])
+    assert by["wheat"]["level"] == "quiet"           # December: wheat is not harvest time (rabi, Mar-May)
+    assert api.get("/v2/forecast?weeks=20").status_code == 422

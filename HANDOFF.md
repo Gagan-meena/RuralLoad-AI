@@ -4,7 +4,14 @@
 > (section 0 + steps S1–S5). The optimizer version below is history, kept as tag `v1-optimizer` (commit `f5f1654`)
 > for the pitch numbers; its code stays in the repo but is hidden from the new app.
 >
-> **S5 done (uncommitted, with S2–S4):** 🎤 "बोलकर बुक करें" on farmer home (type box if no mic), 🔊 on every card,
+> **S7a done (uncommitted):** "📈 मंडी में आने वाला माल" AI forecast card (rider find tab, farmer home): real XGBoost / moving
+> average on real CEDA data + synthetic weeks since Nov 2025, labelled. Next suggested: S7b optimizer suggestion, S7 DEMO.md.
+>
+> **S6 done:** http://localhost:3000/ now opens `/v2` (old pages hidden, `NEXT_PUBLIC_SHOW_V1=1` to see them);
+> "↺ डेमो फिर से शुरू करें" at the bottom of the login page re-seeds the demo DB; farmers with a vehicle get
+> "🚚 मेरी गाड़ी खाली जा रही है" (`/v2/farmer/empty`). Next suggested: S7 DEMO.md, S8 no-internet plan.
+>
+> **S5 done:** 🎤 "बोलकर बुक करें" on farmer home (type box if no mic), 🔊 on every card,
 > simulated 🚚 tracking on the farmer status page and rider trip card. Real-mic check still to do by a person in Chrome.
 >
 > **S4 done:** rider **http://localhost:3000/v2** → tap Kailash Jat → 🔍 लोड खोजें (map + list) →

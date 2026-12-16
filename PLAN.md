@@ -28,6 +28,11 @@ From here the app is a plain rural "book a vehicle" app (like Uber for loads).
 | S3 | Login screen + farmer screens (`/v2`, `/v2/farmer`, `/new`, `/load/[id]`) | 20 min | done 16 Dec |
 | S4 | Rider screens (find loads, I'm going to ___, my trip) – `/v2/rider` | 20 min | done 16 Dec |
 | S5 | Tracking, rating, speaker button (+ mic) | 20 min | done 16 Dec (rating was done in S3/S4) |
+| S6 | `/v2` is the front door (old pages redirect), reset demo button, "मेरी गाड़ी खाली जा रही है" for farmers with a vehicle | 20 min | done 16 Dec |
+| S7a | AI: mandi arrivals forecast card (trained model on real CEDA data + synthetic recent weeks) | 15 min | done 16 Dec |
+| S7b | AI: optimizer suggests which loads to take together on a ride (OR-Tools) | | suggested |
+| S7 | DEMO.md for the new flow (3-min script + backup plan) | | suggested |
+| S8 | No-internet plan: cached tiles, typed fallback first, tracking speed switch | | suggested |
 
 Farmer flow: माल भेजें → price → waiting for driver → driver found (name, phone) → on the way → delivered → rate driver.
 Rider flow: लोड खोजें (map + list) → accept; or "मैं ___ जा रहा हूँ" → loads along the way.

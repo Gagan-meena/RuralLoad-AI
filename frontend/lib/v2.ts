@@ -33,6 +33,11 @@ export type V2Voice = {
   text: string; mode: "farmer" | "rider"; from_id: string | null; to_id: string | null; from_name: string | null; to_name: string | null;
   quantity_qtl: number | null; item: string | null; when: string | null; used_home: boolean; missing: string[]; reply: string;
 };
+export type V2Forecast = {
+  available: boolean; synthetic: boolean; weeks: number; real_data_until: string; synthetic_weeks: number; source: string; note: string;
+  crops: { crop: string; method: "xgboost" | "moving_average_4w"; model_wape: number; level: "busy" | "normal" | "quiet";
+    ratio: number; avg_tonnes_per_week: number; normal_tonnes_per_week: number; weeks: { week_ending: string; tonnes: number }[] }[];
+};
 export type V2Ride = { id: number; user_id: number; vehicle_id: number; from_id: string; to_id: string; from: string; to: string;
   depart_at: string; free_qtl: number; status: string };
 export type V2Place = { id: string; name: string; type: string; lat: number; lon: number };
@@ -61,6 +66,11 @@ export const v2 = {
   load: (id: number, userId: number) => call<V2Load>(`/v2/loads/${id}?user_id=${userId}`),
   cancel: (id: number, userId: number) => call<V2Load>(`/v2/loads/${id}/cancel`, { user_id: userId }),
   rate: (b: { load_id: number; from_user: number; stars: number; comment?: string }) => call<unknown>("/v2/ratings", b),
+  // S7a
+  forecast: () => call<V2Forecast>("/v2/forecast"),
+  // S6
+  resetDemo: () => call<{ users: number; vehicles: number; open_loads: number; load_requests: number; ride_offers: number; ratings: number }>(
+    "/v2/demo/reset", { confirm: "RESET" }),
   // S5
   track: (id: number, userId: number) => call<V2Track>(`/v2/loads/${id}/track?user_id=${userId}`),
   voice: (text: string, mode: "farmer" | "rider", userId?: number) => call<V2Voice>("/v2/voice", { text, mode, user_id: userId }),

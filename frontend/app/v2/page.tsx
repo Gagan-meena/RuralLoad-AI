@@ -1,6 +1,7 @@
 "use client";
 // S3 login (demo: phone only, no OTP). Type a phone or tap a demo user. Someone with both roles picks
 // किसान (send goods) or राइडर (find loads). The S2 database check page moved to /v2/db.
+// S6: role picker also offers "मेरी गाड़ी खाली जा रही है"; "डेमो फिर से शुरू करें" re-seeds the demo DB (2 taps).
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Shell from "@/components/v2/Shell";
@@ -39,6 +40,11 @@ export default function Login() {
         <button className="v2-tile" onClick={() => go(me, "farmer")}>
           <span className="v2-tile-icon">🌾</span><b>माल भेजें</b><small>किसान · Send goods (farmer)</small>
         </button>
+        {me.vehicles.length > 0 && (
+          <button className="v2-tile" onClick={() => router.push("/v2/farmer/empty")}>
+            <span className="v2-tile-icon">🛣️</span><b>मेरी गाड़ी खाली जा रही है</b><small>My vehicle is going empty – loads on the way</small>
+          </button>
+        )}
         <button className="v2-tile" onClick={() => go(me, "rider")}>
           <span className="v2-tile-icon">🚚</span><b>लोड खोजें</b><small>राइडर · Find loads (rider)</small>
         </button>
@@ -73,6 +79,46 @@ export default function Login() {
       <ul className="v2-users">{users.filter((u) => u.roles.includes("farmer")).map(tile)}</ul>
       <h3 className="v2-h3">🚚 राइडर · Riders</h3>
       <ul className="v2-users">{users.filter((u) => u.roles.join() === "rider").map(tile)}</ul>
+      <DemoReset onDone={() => v2.users().then(setUsers)} />
     </Shell>
+  );
+}
+
+/** "डेमो फिर से शुरू करें": two taps (ask, then confirm) -> POST /v2/demo/reset -> 12 open loads again. */
+function DemoReset({ onDone }: { onDone: () => void }) {
+  const [step, setStep] = useState<"idle" | "ask" | "busy" | "done">("idle");
+  const [msg, setMsg] = useState<string | null>(null);
+  const run = async () => {
+    setStep("busy");
+    setMsg(null);
+    try {
+      const c = await v2.resetDemo();
+      session.clear();
+      setMsg(`✓ डेमो फिर से शुरू · Demo reset: ${c.users} users, ${c.vehicles} vehicles, ${c.open_loads} open loads`);
+      setStep("done");
+      onDone();
+    } catch (e) {
+      setMsg((e as Error).message);
+      setStep("idle");
+    }
+  };
+  return (
+    <div className="v2-reset">
+      {step === "ask" ? (
+        <div className="v2-card">
+          <b>सारे बुकिंग, ट्रिप और रेटिंग मिट जाएँगे · All bookings, trips and ratings will be deleted</b>
+          <span className="v2-muted">फिर 12 नए खुले लोड · Then 12 fresh open loads (synthetic demo data)</span>
+          <div className="v2-two">
+            <button className="v2-btn v2-btn-danger" onClick={run}>हाँ, मिटाएँ · Yes, reset</button>
+            <button className="v2-btn v2-btn-plain" onClick={() => setStep("idle")}>नहीं · No</button>
+          </div>
+        </div>
+      ) : (
+        <button className="v2-link v2-reset-link" onClick={() => setStep("ask")} disabled={step === "busy"}>
+          {step === "busy" ? "…" : "↺ डेमो फिर से शुरू करें · Reset demo data"}
+        </button>
+      )}
+      {msg && <p className={step === "done" ? "v2-ok" : "v2-error"} role="status">{msg}</p>}
+    </div>
   );
 }

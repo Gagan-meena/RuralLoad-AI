@@ -6,6 +6,7 @@ served: 409 if someone was faster) -> started -> delivered -> both may rate. Can
 open); never after the ride starts. Demo login: phone only, no OTP. All seeded rows are synthetic.
 """
 import json
+import os
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, HTTPException
@@ -16,7 +17,9 @@ from sqlmodel import Session, select
 from app.settings import load_settings, num
 from app.quote import pack
 from app.simple_pricing import detour_km, place, price, road_km
+from app.simple_outlook import forecast
 from app.simple_voice import understand
+from db import seed as demo_seed
 from db.models import LoadRequest, Rating, RideOffer, User, Vehicle, now_ist
 from db.session import get_engine
 
@@ -466,3 +469,33 @@ def voice(body: VoiceIn):
             u = db.get(User, body.user_id)
             home = u.village_id if u and u.village_id and place(u.village_id) else None
     return understand(body.text, body.mode, _now(), home)
+
+
+# ---------- S6: reset the demo ----------
+class ResetIn(BaseModel):
+    confirm: str
+
+
+@router.post("/demo/reset")
+def demo_reset(body: ResetIn):
+    """Start the demo again: delete all rows and seed the synthetic demo data (14 users, 9 vehicles,
+    12 open loads). Needs {"confirm": "RESET"}; refused when env RURALLOAD_ALLOW_RESET=0 or when any user
+    is not synthetic. Demo only: the API has no login yet (SECURITY.md)."""
+    if os.environ.get("RURALLOAD_ALLOW_RESET", "1") == "0":
+        raise HTTPException(403, "Reset is switched off (RURALLOAD_ALLOW_RESET=0)")
+    if body.confirm != "RESET":
+        raise HTTPException(422, 'Send {"confirm": "RESET"}')
+    try:
+        return demo_seed.reset(get_engine(), today=_now())
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+
+
+# ---------- S7a: mandi arrivals forecast (real model, synthetic recent weeks) ----------
+@router.get("/forecast")
+def mandi_forecast(weeks: int = 4):
+    """Next weeks' arrivals per crop at the Jaipur mandis (more arrivals = more loads to carry).
+    Real CEDA data to Nov 2025 + SYNTHETIC weeks after it; the model and its tested error are real."""
+    if not 1 <= weeks <= 8:
+        raise HTTPException(422, "weeks must be 1-8")
+    return forecast(_now().date(), weeks)

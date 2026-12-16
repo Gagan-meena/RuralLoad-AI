@@ -146,6 +146,21 @@ def seed(engine=None, today: datetime | None = None) -> dict | None:
         return counts(engine)
 
 
+def reset(engine=None, today: datetime | None = None) -> dict:
+    """Delete every row (children first) and seed again: a clean demo (12 open loads, no trips, no ratings).
+    Refuses if any user is not synthetic, so it can never wipe real people's data."""
+    from sqlalchemy import delete
+    from db.models import Rating, RideOffer
+    engine = init_db(engine)
+    with session(engine) as db:
+        if db.exec(select(User).where(User.is_synthetic == False)).first() is not None:   # noqa: E712
+            raise ValueError("DB has non-synthetic users - reset refused")
+        for model in (Rating, RideOffer, LoadRequest, Vehicle, User):
+            db.exec(delete(model))
+        db.commit()
+    return seed(engine, today)
+
+
 def reprice(engine=None) -> list[tuple[int, int | None, int]]:
     """Re-price every OPEN load with the simple pricing; returns (id, old price, new price)."""
     out = []
