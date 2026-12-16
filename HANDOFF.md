@@ -1,4 +1,4 @@
-# HANDOFF – RuralLoad AI (updated 16 Dec 2026, session 5 – steps N1, N2 done)
+# HANDOFF – RuralLoad AI (updated 16 Dec 2026, session 5 – steps N1, N2, N3a done)
 
 Read this first in a new chat, then **`TASKS.md`** (next-session order at the bottom), **`MEMORY.md`**
 (decisions table + log + results), **`DEMO.md`** (pitch numbers, what is not done) and **`SCOPE_V2.md`**.
@@ -42,7 +42,7 @@ Everything else is in `PRD.md`, `ARCHITECTURE.md`, `RULES.md`, `DESIGN.md`, `SEC
   Hindi voice bot → start ride (live D3) + 15-min cancel window → My trips + rating → reject re-match + quota →
   livestock click-through → farm work + driving hours → Chomu demo scenario. Then the rest of V4–V9.
 - **Not done yet** list is at the top of `DEMO.md`.
-- Tests: `uv run pytest -q` → **59 passed** (~220 s). Frontend `npx tsc --noEmit` + `npm run lint` clean.
+- Tests: `uv run pytest -q` → **64 passed** (~320 s). Quick: `uv run pytest -q -m "not slow"` → 28 passed (~2 s). Frontend `npx tsc --noEmit` + `npm run lint` clean.
 - **Git:** branch `main`, commits `2f29e71` (user, everything), `fd8ef97` (user, docs + untrack zips/eval csv),
   `fbd671f` (assistant – made before the no-commit rule; the user may `git reset --soft HEAD~1` and redo it).
   No remote yet; push with `gh repo create ruralload-ai --private --source=. --remote=origin --push`.
@@ -65,7 +65,8 @@ Everything else is in `PRD.md`, `ARCHITECTURE.md`, `RULES.md`, `DESIGN.md`, `SEC
 uv sync
 uv run uvicorn app.main:app --app-dir backend --port 8000      # http://127.0.0.1:8000/docs
 cd frontend && npm install && npm run dev                       # http://localhost:3000  (/, /transporter, /book, /driver)
-uv run pytest -q
+uv run pytest -q -m "not slow"                                 # quick: no OR-Tools day plans (~2 s)
+uv run pytest -q                                                # full (~5 min)
 uv run python eval/compare.py --days 5                          # TRAFFIC_MODE=off|demo (default demo); --results FILE for parallel runs
 uv run python data/pack/generate_pack.py --seed 43 --out DIR    # other seeds (DIR/synthetic, symlink real/ and reference/), PACK_DIR=DIR
 ```
@@ -127,9 +128,9 @@ onion / potato / tomato: moving average wins (0.43 / 0.38 / 0.36).
 
 ## 8. Gotchas
 
-- **Race:** a re-plan (quote / cancel / reject, ~10 s solve) saves over the plan it read at the start, so a trip
-  accepted during the solve is lost (seen in the N2 click-test while the user was booking in parallel). Fix: one lock
-  around plan-changing endpoints.
+- **Race fixed (N3a):** plan-changing endpoints share one lock (`PLAN_LOCK`); a request waits while a re-plan (~10 s) runs.
+- `--reload` restarts the backend on every code change: in-memory bookings and accepts are gone after each edit.
+- Cancel window tests move the clock with `monkeypatch.setattr(app.main, "_now", ...)`.
 - Backend since session 5 runs with `--reload` (started by the assistant at the user's request).
 
 - API state is in memory: a backend restart (incl. `--reload`) loses plans, bookings, accepts and rejects.

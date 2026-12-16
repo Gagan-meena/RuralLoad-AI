@@ -1,4 +1,5 @@
 """Step N2: open-requests map (public fields only) and order status for the farmer's "looking for a driver" screen."""
+import pytest
 import json
 
 from fastapi.testclient import TestClient
@@ -59,6 +60,7 @@ def test_bbox_filters_and_is_checked():
     assert client.get("/requests/open", params={"day": DAY, "bbox": "1,2,3"}).status_code == 400
 
 
+@pytest.mark.slow
 def test_status_goes_from_searching_to_driver_found_after_accept():
     oid, sid, trip_id = _book_and_confirm()
     assert sid in {x["shipment_id"] for x in client.get("/requests/open", params={"day": DAY}).json()["requests"]}
@@ -72,6 +74,7 @@ def test_status_goes_from_searching_to_driver_found_after_accept():
     assert sid not in {x["shipment_id"] for x in client.get("/requests/open", params={"day": DAY}).json()["requests"]}
 
 
+@pytest.mark.slow
 def test_another_farmer_cannot_see_the_driver():
     oid, _, trip_id = _book_and_confirm()
     client.post(f"/trips/{trip_id}/accept")
@@ -84,6 +87,7 @@ def test_another_farmer_cannot_see_the_driver():
         assert phone not in json.dumps(r) and mine["drivers"][0]["name"] not in json.dumps(r)
 
 
+@pytest.mark.slow
 def test_unconfirmed_booking_is_not_on_the_public_map():
     me = client.get(f"/users/{FARMER}").json()
     r = client.post("/shipments", json={"day": DAY, "shipper_id": FARMER, "pickup_id": me["village_id"],

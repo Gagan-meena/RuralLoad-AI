@@ -1,7 +1,10 @@
 """T12: plans as GeoJSON for the map."""
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+
+pytestmark = pytest.mark.slow   # plans a day with OR-Tools
 
 client = TestClient(app)
 DAY = "2026-12-02"

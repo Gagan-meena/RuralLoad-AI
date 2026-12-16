@@ -1,4 +1,5 @@
 """Step N1: split a shared trip that costs more than its shippers' solo trips added up."""
+import pytest
 from itertools import combinations
 
 from app.pack import load_pack
@@ -59,6 +60,7 @@ def test_dearer_trip_is_kept_when_no_vehicle_is_free():
     assert r in routes and not report[0]["split"] and report[0]["why"].startswith("no free vehicle")
 
 
+@pytest.mark.slow
 def test_good_shared_trips_and_locked_trips_stay():
     inst = build_instance(load_pack(), DAY)
     routes, unserved, _ = pdptw.solve(inst, time_limit_s=3)
@@ -75,6 +77,7 @@ def test_good_shared_trips_and_locked_trips_stay():
     assert all(e["vehicle_id"] != inst.vehicles[locked]["id"] for e in report)
 
 
+@pytest.mark.slow
 def test_unpool_on_a_solved_day_never_raises_subsidy_or_cost_and_caps_hold():
     inst = build_instance(load_pack(), DAY)
     routes, unserved, m = pdptw.solve(inst, time_limit_s=3)

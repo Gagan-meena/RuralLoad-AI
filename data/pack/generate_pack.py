@@ -159,6 +159,14 @@ def main():
     def person():
         return f"{rng.choice(FIRST)} {rng.choice(LAST)}"
 
+    phones = iter(range(1, 1000))
+
+    def fake_phone():
+        """Clearly fake demo numbers 90000 00001, 90000 00002, ... The random draw is kept so the rest
+        of the pack (same seed) stays exactly as before."""
+        rng.randint(100000000, 999999999)
+        return f"9000000{next(phones):03d}"
+
     def land():  # mostly small holdings
         r = rng.random()
         return round(rng.uniform(0.5, 2.5) if r < 0.65 else rng.uniform(2.5, 5) if r < 0.85 else rng.uniform(5, 25), 1)
@@ -167,28 +175,28 @@ def main():
         bad = i % 15 == 14
         users.append({"id": f"f{i + 1:03d}", "role": "farmer", "name": person(), "village_id": rng.choice(villages)["id"],
                       "land_acres": land(), "verification_type": "farmer_id", "verification_value": demo_farmer_id(rng, bad),
-                      "verified": 0 if bad else 1, "language": "hi", "phone": f"9{rng.randint(100000000, 999999999)}",
+                      "verified": 0 if bad else 1, "language": "hi", "phone": fake_phone(),
                       "is_synthetic": 1})
     for i in range(3):
         users.append({"id": f"fpo{i + 1}", "role": "fpo", "name": f"{rng.choice(['Kisan', 'Krishak', 'Annadata'])} FPO {i + 1}",
                       "village_id": rng.choice(villages)["id"], "land_acres": round(rng.uniform(300, 900)),
                       "verification_type": "fpo_registration", "verification_value": f"FPO-RJ-{rng.randint(1000, 9999)}",
-                      "verified": 1, "language": "hi", "phone": f"9{rng.randint(100000000, 999999999)}", "is_synthetic": 1})
+                      "verified": 1, "language": "hi", "phone": fake_phone(), "is_synthetic": 1})
     for i in range(10):
         users.append({"id": f"m{i + 1:02d}", "role": "merchant", "name": f"{person()} Traders",
                       "village_id": rng.choice(mandis)["id"], "land_acres": "", "verification_type": "gstin",
                       "verification_value": demo_gstin(rng), "verified": 1, "language": "hi",
-                      "phone": f"9{rng.randint(100000000, 999999999)}", "is_synthetic": 1})
+                      "phone": fake_phone(), "is_synthetic": 1})
     for i in range(6):
         users.append({"id": f"d{i + 1:02d}", "role": "input_dealer", "name": f"{person()} Khad Beej Bhandar",
                       "village_id": rng.choice(mandis + local_markets)["id"], "land_acres": "",
                       "verification_type": "gstin", "verification_value": demo_gstin(rng), "verified": 1, "language": "hi",
-                      "phone": f"9{rng.randint(100000000, 999999999)}", "is_synthetic": 1})
+                      "phone": fake_phone(), "is_synthetic": 1})
     drivers = []
     for i in range(40):
         u = {"id": f"dr{i + 1:02d}", "role": "driver", "name": person(), "village_id": rng.choice(villages)["id"],
              "land_acres": "", "verification_type": "driving_licence", "verification_value": f"RJ14 {rng.randint(2005, 2023)}{rng.randint(1000000, 9999999)}",
-             "verified": 1, "language": "hi", "phone": f"9{rng.randint(100000000, 999999999)}", "is_synthetic": 1}
+             "verified": 1, "language": "hi", "phone": fake_phone(), "is_synthetic": 1}
         users.append(u)
         drivers.append(u)
     write("users.csv", users)

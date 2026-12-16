@@ -291,6 +291,11 @@
     "assumption": true,
     "note": "D1/D3 default: extra km a driver accepts to take a load on the way; nearby_radius_km: a request is shown to drivers whose vehicle is based within this road distance of the pickup (N2 'drivers asked')"
   },
+  "cancel_window_min": {
+    "value": 15,
+    "assumption": true,
+    "note": "After a driver accepts, the driver or the shipper may cancel for this many minutes, never after the ride starts. Before accept: free (reject / cancel)."
+  },
   "traffic_buffer_pct": {
     "value": 10,
     "assumption": true,

@@ -1,7 +1,10 @@
 """End-to-end check of the core flow. Run from the repo root: uv run pytest -q"""
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+
+pytestmark = pytest.mark.slow   # plans a day with OR-Tools
 
 client = TestClient(app)
 DAY = "2026-12-01"

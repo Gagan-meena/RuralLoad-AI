@@ -93,6 +93,9 @@ select { padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; b
 .chip.proposed { background: #fbf1dc; color: #7a5300; }
 .chip.accepted { background: #dcefe3; color: var(--green); }
 .chip.rejected { background: #eceeed; color: var(--grey); }
+.chip.started { background: var(--green); color: #fff; }
+.chip.delivered { background: #cfe3d6; color: var(--green); }
+.cancel-window { border-color: var(--mustard); }
 .chip.ret { background: var(--mustard); color: #2b1d00; }
 
 @media (max-width: 900px) {

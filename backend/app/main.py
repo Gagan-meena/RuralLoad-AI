@@ -5,7 +5,9 @@ all numbers from data/pack/reference/settings.json). PostGIS persistence comes l
 (see backend/db/schema.sql). Run from the repo root:
     uv run uvicorn app.main:app --app-dir backend --reload
 """
-from datetime import datetime, timezone
+import functools
+import threading
+from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional, Union
 
 from fastapi import FastAPI, HTTPException
@@ -30,6 +32,31 @@ STATE = {"scenario": None, "plans": {}, "unavailable": {}, "cancelled": set(), "
          "driver_trips": [],          # D1/D2/D3 trips a driver asked for (proposed -> accepted via /trips/{id}/accept)
          "load_rejections": set(),    # (day, vehicle_id, shipment_id): load hidden for that vehicle, no penalty
          "confirmed_orders": set()}   # orders whose shipper pressed Confirm on the quoted price (RULES rule 3)
+
+# Trip life: proposed -> accepted -> started -> delivered (or rejected before accept, cancelled within the window).
+COMMITTED = ("accepted", "started", "delivered")   # a driver has said yes: the loads are taken
+CANCEL_LATE = "रद्द करने का समय निकल गया"            # "the time to cancel has passed"
+
+# One lock around everything that changes the plan or the bookings. A re-plan takes ~10 s; without the lock
+# an accept sent meanwhile was written into the old plan and lost when the re-plan saved (N2 click-test).
+PLAN_LOCK = threading.RLock()
+
+
+def _locked(fn):
+    @functools.wraps(fn)
+    def run(*args, **kwargs):
+        with PLAN_LOCK:
+            return fn(*args, **kwargs)
+    return run
+
+
+def _now():
+    """Current time (UTC). Tests replace it to move the clock."""
+    return datetime.now(timezone.utc)
+
+
+def _stamp():
+    return _now().isoformat(timespec="seconds")
 
 
 def scenario():
@@ -219,6 +246,7 @@ def _lots(total, lot_max):
 
 
 @app.post("/shipments", status_code=201)
+@_locked
 def create_shipment(body: ShipmentIn):
     """Book one order: single drop (S2), multi-drop (S1, 2-3 destinations in one trip), merchant goods
     (S3) or livestock (heads; space checked in livestock units). An order bigger than one lot is
@@ -285,6 +313,7 @@ def create_shipment(body: ShipmentIn):
 
 
 @app.post("/vehicles", status_code=201)
+@_locked
 def create_vehicle(body: VehicleIn):
     sc, s = scenario(), settings()
     if body.home_id not in {l["id"] for l in sc["locations"]}:
@@ -309,7 +338,7 @@ def create_vehicle(body: VehicleIn):
 # ---------- driver modes ----------
 def _driver_taken(day):
     """Loads and vehicles on accepted driver-mode trips of the day."""
-    acc = [t for t in STATE["driver_trips"] if t["day"] == day and t["status"] == "accepted"]
+    acc = [t for t in STATE["driver_trips"] if t["day"] == day and t["status"] in COMMITTED]
     return {sid for t in acc for sid in t["shipment_ids"]}, {t["vehicle_id"] for t in acc}
 
 
@@ -317,7 +346,7 @@ def _open_ids(day, vehicle_id=None):
     """Loads still looking for a vehicle: not cancelled, not on an accepted trip (plan or driver mode),
     and not rejected by this vehicle."""
     plan = STATE["plans"].get(day)
-    taken = {sid for t in plan["trips"] if t["status"] == "accepted" for sid in t["shipment_ids"]} if plan else set()
+    taken = {sid for t in plan["trips"] if t["status"] in COMMITTED for sid in t["shipment_ids"]} if plan else set()
     taken |= _driver_taken(day)[0]
     hidden = {sid for d, v, sid in STATE["load_rejections"] if d == day and v == vehicle_id}
     return [s["id"] for s in scenario()["shipments"]
@@ -367,6 +396,7 @@ def driver_route_loads(body: RouteLoadsIn):
 
 
 @app.post("/driver/offers", status_code=201)
+@_locked
 def driver_offer(body: OfferIn):
     """Turn the loads a driver tapped Accept (or Accept all) on into ONE PROPOSED trip (RULES rule 2); the app
     then calls POST /trips/{id}/accept. The route is re-solved with just these loads (from_id -> to_id). If the
@@ -397,6 +427,7 @@ def driver_offer(body: OfferIn):
 
 
 @app.post("/loads/{shipment_id}/reject")
+@_locked
 def reject_load(shipment_id: str, body: LoadRejectIn):
     """A driver says no to one load card: logged in /rejections, hidden for that vehicle for the day,
     no penalty and no re-plan (the load stays open for other drivers)."""
@@ -475,13 +506,36 @@ def open_requests(day: str, bbox: Optional[str] = None, vehicle_id: Optional[str
     return {"day": day, "bbox": box, "requests": out, "source_label": DEMO_LABEL}
 
 
-def _accepted_trip_for(day, sid):
+def _committed_trip_for(day, sid):
+    """The trip a driver has said yes to (accepted, started or delivered) that carries this load, if any."""
     plan = STATE["plans"].get(day)
     for t in (plan["trips"] if plan else []):
-        if t["status"] == "accepted" and sid in t["shipment_ids"]:
+        if t["status"] in COMMITTED and sid in t["shipment_ids"]:
             return t
-    return next((t for t in STATE["driver_trips"] if t["day"] == day and t["status"] == "accepted"
+    return next((t for t in STATE["driver_trips"] if t["day"] == day and t["status"] in COMMITTED
                  and sid in t["shipment_ids"]), None)
+
+
+def _cancel_window_s():
+    return 60 * num(settings()["cancel_window_min"])
+
+
+def _cancel_left_s(t):
+    """Seconds left to cancel an accepted trip (cancel_window_min after accept); 0 once started."""
+    if t["status"] != "accepted":
+        return 0
+    since = (_now() - datetime.fromisoformat(t["accepted_at"])).total_seconds()
+    return max(_cancel_window_s() - since, 0)
+
+
+def _check_cancel(t):
+    """Before accept cancelling is free; after accept only within the window; never after start (409)."""
+    if t is None or t["status"] in ("proposed", "rejected", "replaced", "cancelled"):
+        return
+    if t["status"] in ("started", "delivered") or _cancel_left_s(t) <= 0:
+        why = "the trip has started" if t["status"] in ("started", "delivered") else \
+            f"more than {num(settings()['cancel_window_min'])} min after the driver accepted"
+        raise HTTPException(409, f"{CANCEL_LATE} · Time to cancel has passed ({why})")
 
 
 def _drivers_asked(s):
@@ -506,19 +560,29 @@ def _drivers_asked(s):
 
 @app.get("/orders/{order_id}/status")
 def order_status(order_id: str, user_id: Optional[str] = None):
-    """searching | driver_found | started | delivered. driver_found when every lot is on an accepted trip.
+    """searching | driver_found | started | delivered - the least advanced lot decides (an FPO order has lots).
     Driver name, vehicle, rating and phone only for the order's own shipper (`user_id` = the demo login;
-    no auth yet - SECURITY.md). started / delivered come with the start-ride step (not built yet)."""
+    no auth yet - SECURITY.md). can_cancel / cancel_left_s: free while searching, within cancel_window_min
+    after accept, never after start."""
     lots = _order_lots(order_id)
     day = lots[0]["day"]
-    trips = {s["id"]: _accepted_trip_for(day, s["id"]) for s in lots}
+    trips = {s["id"]: _committed_trip_for(day, s["id"]) for s in lots}
+    rank = {None: 0, "accepted": 1, "started": 2, "delivered": 3}
+    status = ("searching", "driver_found", "started", "delivered")[min(rank[t and t["status"]] for t in trips.values())]
     found = [t for t in trips.values() if t]
-    status = "driver_found" if len(found) == len(lots) else "searching"
+    accepted = [t for t in found if t["status"] == "accepted"]
+    left = min((_cancel_left_s(t) for t in accepted), default=None)
+    if any(t["status"] != "accepted" for t in found):
+        can_cancel = False                      # a lot is on its way: never after start
+    else:
+        can_cancel = left is None or left > 0   # free before accept, then within the window
     owner = user_id is not None and user_id == lots[0].get("shipper_id")
     out = {"order_id": order_id, "status": status, "confirmed": order_id in STATE["confirmed_orders"],
            "lots": len(lots), "lots_with_driver": len(found),
            "drivers_asked": max(_drivers_asked(s) for s in lots),
            "radius_km": num(settings()["driver_modes"]["nearby_radius_km"]),
+           "can_cancel": can_cancel, "cancel_left_s": round(left) if left is not None and can_cancel else None,
+           "cancel_window_min": num(settings()["cancel_window_min"]),
            "pickup_id": lots[0]["pickup_id"], "drivers": None, "driver_details_hidden": not owner and bool(found),
            "source_label": DEMO_LABEL}
     if owner and found:
@@ -533,6 +597,7 @@ def order_status(order_id: str, user_id: Optional[str] = None):
             drivers.append({"name": d.get("name") or v.get("owner"), "phone": d.get("_phone"),
                             "vehicle_id": v["id"], "vehicle_type": v["type"], "capacity_qtl": v["capacity_qtl"],
                             "rating_avg": v.get("rating_avg") or d.get("rating_avg"), "trip_id": t["id"],
+                            "trip_status": t["status"], "started_at": t.get("started_at"),
                             "shipment_ids": [s for s, x in trips.items() if x is t]})
         out["drivers"] = drivers
     return out
@@ -548,7 +613,7 @@ def _active_ids(day):
     return veh, ship
 
 
-def _run(day, method, time_limit, fixed_by_id=None, without_return_loads=False):
+def _run(day, method, time_limit, fixed_by_id=None, without_return_loads=False, fixed_routes=None):
     veh_ids, ship_ids = _active_ids(day)
     if without_return_loads:
         goods = {s["id"] for s in scenario()["shipments"] if s["load_type"] == "goods"}
@@ -562,7 +627,17 @@ def _run(day, method, time_limit, fixed_by_id=None, without_return_loads=False):
             vidx = {v["id"]: i for i, v in enumerate(inst.vehicles)}
             fixed = {k: vidx[fixed_by_id[s["id"]]] for k, s in enumerate(inst.shipments)
                      if s["id"] in fixed_by_id and fixed_by_id[s["id"]] in vidx}
-        routes, unserved, metrics = pdptw.solve(inst, time_limit_s=time_limit, fixed=fixed)
+        initial = None
+        if fixed_routes:   # committed trips' stop order -> solver nodes (one drop node per multi-drop load)
+            vidx = {v["id"]: i for i, v in enumerate(inst.vehicles)}
+            kidx = {s["id"]: k for k, s in enumerate(inst.shipments)}
+            initial = {}
+            for vid, stops in fixed_routes.items():
+                nodes = [inst.pickup_node(kidx[sid]) if act == "pickup" else inst.drop_node(kidx[sid])
+                         for sid, act in stops if sid in kidx and vid in vidx]
+                initial[vidx.get(vid)] = list(dict.fromkeys(nodes))
+            initial.pop(None, None)
+        routes, unserved, metrics = pdptw.solve(inst, time_limit_s=time_limit, fixed=fixed, initial_routes=initial)
         # split shared trips that cost more than their shippers' solos (accepted trips stay)
         routes, unserved, metrics, _ = unpool(inst, routes, unserved, locked=set(fixed.values()) if fixed else ())
     elif method == "fcfs":
@@ -589,6 +664,7 @@ def _plan(day, method, inst, routes, unserved, metrics, share_method="distance_w
 
 
 @app.post("/plans/{day}")
+@_locked
 def make_plan(day: str, method: Literal["ortools", "fcfs", "solo"] = "ortools", time_limit: int = 10,
               share_method: Literal["distance_weighted", "marginal", "equal"] = "distance_weighted"):
     inst, routes, unserved, metrics = _run(day, method, time_limit)
@@ -641,18 +717,22 @@ def _find_trip(trip_id):
 
 
 @app.post("/trips/{trip_id}/accept")
+@_locked
 def accept_trip(trip_id: str):
     """Transporters take loads by choice: a trip goes live only after this call."""
     _, t = _find_trip(trip_id)
     if t["status"] != "proposed":
         raise HTTPException(409, f"Trip is {t['status']}")
     t["status"] = "accepted"
+    t["accepted_at"] = _stamp()
+    t["cancel_until"] = (_now() + timedelta(seconds=_cancel_window_s())).isoformat(timespec="seconds")
     if t.get("replaces"):   # driver added loads to his accepted trip: the old one is folded into this one
         _find_trip(t["replaces"])[1]["status"] = "replaced"
     return t
 
 
 @app.post("/trips/{trip_id}/reject")
+@_locked
 def reject_trip(trip_id: str, body: Optional[RejectIn] = None):
     """The vehicle is excluded for the day and the other loads are re-planned (SECURITY.md §5).
     Only a proposed trip can be rejected; an accepted one is a commitment. Logged in /rejections."""
@@ -671,12 +751,68 @@ def reject_trip(trip_id: str, body: Optional[RejectIn] = None):
     return out | {"rejected_trip_id": trip_id, "rejected_vehicle_id": t["vehicle_id"]}
 
 
+class DriverActIn(BaseModel):
+    vehicle_id: str = Field(description="The driver's vehicle: only the trip's own driver may do this (no auth yet)")
+
+
+def _own_trip(trip_id, body):
+    plan, t = _find_trip(trip_id)
+    if body.vehicle_id != t["vehicle_id"]:
+        raise HTTPException(403, "Only the trip's own driver can do this")
+    return plan, t
+
+
+@app.post("/trips/{trip_id}/start")
+@_locked
+def start_trip(trip_id: str, body: DriverActIn):
+    """The driver starts the ride: accepted -> started (started_at). After this nobody can cancel."""
+    _, t = _own_trip(trip_id, body)
+    if t["status"] != "accepted":
+        raise HTTPException(409, f"Trip is {t['status']}: only an accepted trip can start")
+    t["status"], t["started_at"] = "started", _stamp()
+    return t
+
+
+@app.post("/trips/{trip_id}/deliver")
+@_locked
+def deliver_trip(trip_id: str, body: DriverActIn):
+    """All loads dropped: started -> delivered (delivered_at)."""
+    _, t = _own_trip(trip_id, body)
+    if t["status"] != "started":
+        raise HTTPException(409, f"Trip is {t['status']}: only a started trip can be delivered")
+    t["status"], t["delivered_at"] = "delivered", _stamp()
+    return t
+
+
+@app.post("/trips/{trip_id}/cancel")
+@_locked
+def cancel_trip(trip_id: str, body: DriverActIn):
+    """The driver backs out of an ACCEPTED trip: only within cancel_window_min of accepting, never after start
+    (409 otherwise). Before accept use /reject (free). Plan trips: the vehicle is off for the day and the loads
+    are re-planned, as for a reject. Driver-mode trips: the loads are open again."""
+    plan, t = _own_trip(trip_id, body)
+    if t["status"] == "proposed":
+        raise HTTPException(409, "Not accepted yet: use reject (free)")
+    if t["status"] != "accepted" and t["status"] not in ("started", "delivered"):
+        raise HTTPException(409, f"Trip is {t['status']}")
+    _check_cancel(t)
+    t["status"], t["cancelled_at"], t["cancelled_by"] = "cancelled", _stamp(), "driver"
+    STATE["rejections"].append({"day": plan["day"] if plan else t["day"], "trip_id": trip_id, "vehicle_id": t["vehicle_id"],
+                                "shipment_ids": t["shipment_ids"], "by_role": "driver", "kind": "cancel_after_accept",
+                                "reason": None, "at": t["cancelled_at"]})
+    if plan is None:
+        return t
+    STATE["unavailable"].setdefault(plan["day"], set()).add(t["vehicle_id"])
+    return _replan(plan["day"], reason=f"{t['vehicle_id']} cancelled accepted trip {trip_id}") | {"cancelled_trip_id": trip_id}
+
+
 @app.get("/rejections")
 def rejections(day: Optional[str] = None):
     return [r for r in STATE["rejections"] if day is None or r["day"] == day]
 
 
 @app.post("/vehicles/{vehicle_id}/unavailable")
+@_locked
 def vehicle_unavailable(vehicle_id: str, day: str):
     STATE["unavailable"].setdefault(day, set()).add(vehicle_id)
     return _replan(day, reason=f"{vehicle_id} unavailable")
@@ -702,6 +838,7 @@ def _order_view(order_id, day):
 
 
 @app.post("/orders/{order_id}/quote")
+@_locked
 def quote_order(order_id: str):
     """Plan a new booking into its day (keeping accepted trips) and return its price, breakdown and
     matched trip(s). Nothing is binding until POST /orders/{id}/confirm (RULES rule 3)."""
@@ -714,6 +851,7 @@ def quote_order(order_id: str):
 
 
 @app.post("/orders/{order_id}/confirm")
+@_locked
 def confirm_order(order_id: str):
     """The shipper accepts the quoted price (explicit button, RULES rule 3)."""
     day = _order_lots(order_id)[0]["day"]
@@ -727,9 +865,13 @@ def confirm_order(order_id: str):
 
 
 @app.post("/orders/{order_id}/cancel")
+@_locked
 def cancel_order(order_id: str):
-    """Cancel every lot of an order (e.g. the shipper does not confirm the quote)."""
+    """Cancel every lot of an order. Free before a driver accepts; after accept only within cancel_window_min;
+    never after the ride starts (409 "रद्द करने का समय निकल गया")."""
     lots = _order_lots(order_id)
+    for s in lots:
+        _check_cancel(_committed_trip_for(s["day"], s["id"]))
     for s in lots:
         STATE["cancelled"].add(s["id"])
     STATE["confirmed_orders"].discard(order_id)
@@ -740,10 +882,12 @@ def cancel_order(order_id: str):
 
 
 @app.post("/shipments/{shipment_id}/cancel")
+@_locked
 def cancel_shipment(shipment_id: str):
     s = next((s for s in scenario()["shipments"] if s["id"] == shipment_id), None)
     if not s:
         raise HTTPException(404, "Shipment not found")
+    _check_cancel(_committed_trip_for(s["day"], shipment_id))
     STATE["cancelled"].add(shipment_id)
     return _replan(s["day"], reason=f"shipment {shipment_id} cancelled") if s["day"] in STATE["plans"] \
         else {"cancelled": shipment_id}
@@ -756,18 +900,26 @@ def _replan(day, reason):
     if not old:
         raise HTTPException(404, "No plan for that day")
     unavailable = STATE["unavailable"].get(day, set())
-    fixed, kept_sets = {}, {}
+    fixed, kept = {}, {}
     for t in old["trips"]:
-        if t["status"] == "accepted" and t["vehicle_id"] not in unavailable:
+        if t["status"] in COMMITTED and t["vehicle_id"] not in unavailable:
             live = [sid for sid in t["shipment_ids"] if sid not in STATE["cancelled"]]
             for sid in live:
                 fixed[sid] = t["vehicle_id"]
-            kept_sets[t["vehicle_id"]] = set(live)
-    inst, routes, unserved, metrics = _run(day, "ortools", 10, fixed_by_id=fixed)
+            kept[t["vehicle_id"]] = (t, set(live))
+    proposed = {(t["vehicle_id"], frozenset(t["shipment_ids"])): t for t in old["trips"] if t["status"] == "proposed"}
+    inst, routes, unserved, metrics = _run(day, "ortools", 10, fixed_by_id=fixed, fixed_routes={
+        v: [(st["shipment_id"], st["action"]) for st in t["stops"] if st["shipment_id"] in live] for v, (t, live) in kept.items()})
     trips = []
     for r in routes:
-        same = kept_sets.get(r["vehicle_id"]) == {inst.shipments[k]["id"] for k in r["shipments"]}
-        trips.append(_trip(inst, r, "distance_weighted", status="accepted" if same else "proposed"))
+        ids = {inst.shipments[k]["id"] for k in r["shipments"]}
+        new = _trip(inst, r, "distance_weighted")
+        old_t, live = kept.get(r["vehicle_id"], (None, None))
+        if old_t and live == ids:        # a committed trip stays as it is: id, status and times
+            new |= {f: old_t[f] for f in ("id", "status", "accepted_at", "cancel_until", "started_at", "delivered_at") if f in old_t}
+        elif (same := proposed.get((r["vehicle_id"], frozenset(ids)))):
+            new["id"] = same["id"]       # an unchanged offer keeps its id, so the driver's Accept still finds it
+        trips.append(new)
     plan = _plan(day, "ortools", inst, routes, unserved, metrics, trips=trips, replanned_because=reason,
                  needs_confirmation=[t["id"] for t in trips if t["status"] == "proposed"])
     STATE["plans"][day] = plan

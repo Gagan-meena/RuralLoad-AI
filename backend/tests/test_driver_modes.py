@@ -2,6 +2,7 @@
 
 The pack has no Chomu location (SCOPE_V2 §11 item 12); the nearest point, Biharipura collection
 centre (cc099, 4.4 km from Chomu), stands in for "Chomu" on the Chomu -> Muhana corridor."""
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -46,6 +47,7 @@ def route_loads(**kw):
     return r.json()
 
 
+@pytest.mark.slow
 def test_d1_takes_loads_on_the_way_and_rejects_a_far_one():
     assert all(detour(x) < 5 for x in ON_WAY) and detour(OFF_WAY) > 40
     d1 = route_loads()
@@ -82,6 +84,7 @@ def test_d2_sorted_by_earnings_per_km():
     assert all(x["pickup_km"] <= 40 and x["load_type"] != "livestock" for x in loads)
 
 
+@pytest.mark.slow
 def test_livestock_only_on_livestock_vehicles_and_never_mixed():
     produce_truck = route_loads()
     assert GOATS not in {l["shipment_id"] for l in produce_truck["loads"]}
@@ -101,6 +104,7 @@ def test_livestock_only_on_livestock_vehicles_and_never_mixed():
     assert GOATS not in {l["shipment_id"] for l in loaded["loads"]}
 
 
+@pytest.mark.slow
 def test_fallback_traffic_changes_eta_by_hour():
     def leg(depart):
         d = route_loads(depart_min=depart, max_detour_km=1)   # few or no loads: compare the trip itself
@@ -108,6 +112,7 @@ def test_fallback_traffic_changes_eta_by_hour():
     assert leg(8 * 60) > leg(14 * 60)   # demo traffic: 8 am slower than 2 pm
 
 
+@pytest.mark.slow
 def test_d1_price_is_extra_cost_share_plus_half_the_saving_capped_at_solo():
     """Step 2b-1: the driver goes anyway - a load pays its share of the extra cost plus half of
     (solo - that share), never above solo, at least the minimum fare."""
@@ -138,6 +143,7 @@ def test_d2_earnings_are_d1_style_and_below_solo():
     assert {x["from_id"] for x in here} == {A}
 
 
+@pytest.mark.slow
 def test_reject_load_logs_without_penalty_and_hides_it_for_that_vehicle():
     """Step 3a: POST /loads/{id}/reject - logged in /rejections, no penalty, hidden only for that vehicle."""
     before = route_loads()
@@ -154,6 +160,7 @@ def test_reject_load_logs_without_penalty_and_hides_it_for_that_vehicle():
     assert client.post("/loads/nope/reject", json={"vehicle_id": TRUCK}).status_code == 404
 
 
+@pytest.mark.slow
 def test_accepting_a_load_creates_a_proposed_trip_then_accept_endpoint():
     """RULES rule 2: the driver's Accept creates a proposed trip; only /trips/{id}/accept makes it accepted."""
     d1 = route_loads(vehicle_id=LIVESTOCK_TRUCK)
@@ -171,6 +178,7 @@ def test_accepting_a_load_creates_a_proposed_trip_then_accept_endpoint():
     assert again.status_code == 409
 
 
+@pytest.mark.slow
 def test_accept_all_makes_one_trip_and_the_next_search_counts_it():
     """Step 3b: Accept all = one offer with every chosen load -> one trip; the next search for that
     vehicle keeps those loads on the route (agreed prices) and has less free space."""

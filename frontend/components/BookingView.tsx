@@ -13,6 +13,7 @@ import {
   getUsers, getVehicles, km, quoteOrder, rs, shortName,
   type LoadType, type Location, type OrderQuote, type OrderStatus, type PriceShare, type User, type Vehicle,
 } from "@/lib/api";
+import { leftLabel, useSecondsLeft } from "@/lib/countdown";
 
 const BookMap = dynamic(() => import("./DriverMap"), {
   ssr: false,
@@ -60,6 +61,8 @@ export default function BookingView() {
 
   const [quote, setQuote] = useState<OrderQuote | null>(null);
   const [status, setStatus] = useState<OrderStatus | null>(null);
+  const [cancelBy, setCancelBy] = useState<number | null>(null);   // end of the cancel window (ms), from the server
+  const cancelLeft = useSecondsLeft(cancelBy);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -146,7 +149,10 @@ export default function BookingView() {
     const tick = async () => {
       try {
         const s = await getOrderStatus(watching, userId);
-        if (!stop) setStatus(s);
+        if (!stop) {
+          setStatus(s);
+          setCancelBy(s.cancel_left_s != null ? Date.now() + s.cancel_left_s * 1000 : null);
+        }
         if (s.status === "delivered") stop = true;
       } catch (e) {
         if (!stop) setError((e as Error).message);
@@ -177,7 +183,7 @@ export default function BookingView() {
     const marks: DriverMark[] = [];
     const pt = (id: string): [number, number] => [byId[id]?.lat ?? 0, byId[id]?.lon ?? 0];
     const mine = new Set(quote?.order.lots.map((l) => l.shipment_id));
-    const searching = quote?.confirmed && status?.status !== "driver_found";
+    const searching = quote?.confirmed && (!status || status.status === "searching");
     for (const t of searching ? [] : quote?.trips ?? []) {   // no route drawn while no driver has said yes
       const home = vehicles.find((v) => v.id === t.vehicle_id)?.home_id;
       if (!home) continue;
@@ -198,7 +204,7 @@ export default function BookingView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quote, status, vehicles, byId, pickup, drops]);
 
-  const searching = !!quote?.confirmed && status?.status !== "driver_found";
+  const searching = !!quote?.confirmed && (!status || status.status === "searching");
   const pulse: [number, number] | null = searching && byId[pickup] ? [byId[pickup].lat, byId[pickup].lon] : null;
 
   const o = quote?.order;
@@ -321,9 +327,13 @@ export default function BookingView() {
               {!quote.confirmed && Object.entries(quote.breakdown).map(([sid, b]) => <Breakdown key={sid} sid={sid} b={b} name={name} lots={o.lots.length} />)}
 
               {quote.confirmed ? (
-                status?.status === "driver_found" && status.drivers ? (
+                status && status.status !== "searching" && status.drivers ? (
                   <div className="card found-card" role="status">
-                    <div className="metric-label">✓ ड्राइवर मिल गया · Driver found</div>
+                    <div className="metric-label">
+                      {status.status === "driver_found" ? "✓ ड्राइवर मिल गया · Driver found"
+                        : status.status === "started" ? `🚚 रास्ते में · On the way${status.drivers[0]?.started_at ? ` (${fmtTime(new Date(status.drivers[0].started_at).getHours() * 60 + new Date(status.drivers[0].started_at).getMinutes())})` : ""}`
+                          : "✓ पहुँच गया · Delivered"}
+                    </div>
                     {status.drivers.map((d) => (
                       <div key={d.vehicle_id}>
                         <div className="driver-name">{d.name}</div>
@@ -332,6 +342,14 @@ export default function BookingView() {
                         {d.phone && <a className="big accept call" href={`tel:${d.phone}`}>📞 {d.phone}</a>}
                       </div>
                     ))}
+                    {status.can_cancel && cancelLeft != null && cancelLeft > 0 && (
+                      <button className="big plain cancel-window" onClick={cancel} disabled={busy !== null}>
+                        {busy === "cancel" ? "…" : `रद्द करें (${leftLabel(cancelLeft)}) · Cancel`}
+                      </button>
+                    )}
+                    {status.status === "driver_found" && !(status.can_cancel && cancelLeft) && (
+                      <p className="muted small">रद्द करने का समय निकल गया · Cancel window over ({status.cancel_window_min} min after accept)</p>
+                    )}
                     <p className="muted small">बुकिंग {o.order_id} · Pickup ETA on the map. Demo data: synthetic driver.</p>
                   </div>
                 ) : (

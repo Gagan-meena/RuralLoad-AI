@@ -58,10 +58,15 @@ export interface PriceShare {
   split_mode?: SplitMode;
 }
 
+export type TripStatus = "proposed" | "accepted" | "started" | "delivered" | "rejected" | "cancelled" | "replaced";
 export interface Trip {
   id: string;
   vehicle_id: string;
-  status: "proposed" | "accepted" | "rejected";
+  status: TripStatus;
+  accepted_at?: string;
+  cancel_until?: string; // driver or shipper may cancel until then (cancel_window_min after accept), never after start
+  started_at?: string;
+  delivered_at?: string;
   shipment_ids: string[];
   stops: Stop[];
   km: number;
@@ -497,6 +502,8 @@ export interface DriverInfo {
   capacity_qtl: number;
   rating_avg: number | null;
   trip_id: string;
+  trip_status: TripStatus;
+  started_at: string | null;
 }
 export interface OrderStatus {
   order_id: string;
@@ -507,8 +514,18 @@ export interface OrderStatus {
   drivers_asked: number;
   radius_km: number;
   pickup_id: string;
+  can_cancel: boolean; // free while searching, within the window after accept, never after start
+  cancel_left_s: number | null; // seconds left in the window (null while searching: free)
+  cancel_window_min: number;
   drivers: DriverInfo[] | null; // only for the order's own shipper
   driver_details_hidden: boolean;
 }
 export const getOrderStatus = (orderId: string, userId: string) =>
   call<OrderStatus>(`/orders/${encodeURIComponent(orderId)}/status?user_id=${encodeURIComponent(userId)}`);
+
+// ---------- N3a: ride states and cancel window (driver acts on his own trip; no auth yet) ----------
+const driverAct = (act: "start" | "deliver" | "cancel") => (tripId: string, vehicleId: string) =>
+  call<Trip>(`/trips/${encodeURIComponent(tripId)}/${act}`, post({ vehicle_id: vehicleId }));
+export const startTrip = driverAct("start");
+export const deliverTrip = driverAct("deliver");
+export const cancelTrip = driverAct("cancel");

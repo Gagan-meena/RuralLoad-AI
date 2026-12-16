@@ -6,10 +6,11 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import TopBar from "./TopBar";
 import {
-  acceptTrip, ApiError, fmtTime, getGeoJSON, getLocations, getPlan, getShipments, getVehicles, km,
+  acceptTrip, ApiError, cancelTrip, deliverTrip, startTrip, fmtTime, getGeoJSON, getLocations, getPlan, getShipments, getVehicles, km,
   makePlan, rejectTrip, rs, shortName,
   type LegProps, type Location, type Plan, type PlanGeoJSON, type Shipment, type Trip, type Vehicle,
 } from "@/lib/api";
+import { leftLabel, useSecondsLeft } from "@/lib/countdown";
 
 const TripMap = dynamic(() => import("./TripMap"), {
   ssr: false,
@@ -117,6 +118,28 @@ export default function TransporterView() {
       const t = await acceptTrip(trip.id);
       setPlan((p) => (p ? { ...p, trips: p.trips.map((x) => (x.id === t.id ? t : x)) } : p));
       setNotice({ kind: "ok", text: `Trip ${t.id} accepted. It will not change unless you agree.` });
+    } catch (e) {
+      setError((e as Error).message);
+      loadPlan(day);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  /** Start / deliver / cancel (within the window) the vehicle's own accepted trip. */
+  const act = async (trip: Trip, kind: "start" | "deliver" | "cancel") => {
+    setBusy(trip.id);
+    setError(null);
+    try {
+      if (kind === "cancel") {
+        await cancelTrip(trip.id, trip.vehicle_id);
+        setNotice({ kind: "ok", text: `Trip ${trip.id} cancelled. Its loads are being re-planned.` });
+        await loadPlan(day);
+      } else {
+        const t = await (kind === "start" ? startTrip : deliverTrip)(trip.id, trip.vehicle_id);
+        setPlan((p) => (p ? { ...p, trips: p.trips.map((x) => (x.id === t.id ? t : x)) } : p));
+        setNotice({ kind: "ok", text: kind === "start" ? `Trip ${t.id} started – it can no longer be cancelled.` : `Trip ${t.id} delivered.` });
+      }
     } catch (e) {
       setError((e as Error).message);
       loadPlan(day);
@@ -243,6 +266,7 @@ export default function TransporterView() {
                   locked={!!busy}
                   onAccept={() => accept(t)}
                   onReject={(r) => reject(t, r)}
+                  onAct={(kind) => act(t, kind)}
                 />
               ))}
             </ul>
@@ -253,11 +277,13 @@ export default function TransporterView() {
   );
 }
 
-function TripOffer({ trip, vehicle, names, shipById, locations, geo, open, onToggle, busy, locked, onAccept, onReject }: {
+function TripOffer({ trip, vehicle, names, shipById, locations, geo, open, onToggle, busy, locked, onAccept, onReject, onAct }: {
   trip: Trip; vehicle?: Vehicle; names: Record<string, string>; shipById: Record<string, Shipment>;
   locations: Location[]; geo: PlanGeoJSON | null; open: boolean; onToggle: () => void;
   busy: boolean; locked: boolean; onAccept: () => void; onReject: (reason: string) => void;
+  onAct: (kind: "start" | "deliver" | "cancel") => void;
 }) {
+  const cancelLeft = useSecondsLeft(trip.status === "accepted" && trip.cancel_until ? Date.parse(trip.cancel_until) : null);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
 
@@ -348,8 +374,28 @@ function TripOffer({ trip, vehicle, names, shipById, locations, geo, open, onTog
         </div>
       )}
       {trip.status === "accepted" && (
-        <p className="accepted-note">✓ You accepted this trip. It won&apos;t change unless you agree.</p>
+        <>
+          <p className="accepted-note">✓ You accepted this trip. It won&apos;t change unless you agree.</p>
+          <div className="decide">
+            <button className="big accept" onClick={() => onAct("start")} disabled={locked}>
+              {busy ? "…" : "▶ यात्रा शुरू करें · Start ride"}
+            </button>
+            {cancelLeft != null && cancelLeft > 0 && (
+              <button className="big plain cancel-window" onClick={() => onAct("cancel")} disabled={locked}>
+                रद्द करें ({leftLabel(cancelLeft)})
+              </button>
+            )}
+          </div>
+        </>
       )}
+      {trip.status === "started" && (
+        <div className="decide">
+          <button className="big accept" onClick={() => onAct("deliver")} disabled={locked}>
+            {busy ? "…" : "✓ माल पहुँचा दिया · Delivered"}
+          </button>
+        </div>
+      )}
+      {trip.status === "delivered" && <p className="accepted-note">✓ पहुँच गया · Delivered</p>}
     </li>
   );
 }

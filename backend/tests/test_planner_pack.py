@@ -44,6 +44,7 @@ def check_route(inst, r):
     return late
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("day", LIVESTOCK_DAYS[:3])
 def test_livestock_never_mixed_and_fits(day):
     inst = build_instance(SC, day)
@@ -57,6 +58,7 @@ def test_livestock_never_mixed_and_fits(day):
     assert len(late) == m["late"]   # every late arrival is reported
 
 
+@pytest.mark.slow
 def test_multi_drop_is_one_run_on_one_vehicle():
     day = "2026-12-01"
     inst = build_instance(SC_OFF, day)
@@ -79,7 +81,7 @@ def test_multi_drop_is_one_run_on_one_vehicle():
     assert seen == set(multi)
 
 
-@pytest.mark.parametrize("method", ["ortools", "fcfs", "solo"])
+@pytest.mark.parametrize("method", [pytest.param("ortools", marks=pytest.mark.slow), "fcfs", "solo"])
 def test_solver_costs_match_route_costs(method):
     """The solver's node matrices (with drop runs folded in) price a route exactly like route_stats."""
     inst = build_instance(SC_OFF, "2026-12-02")
@@ -96,6 +98,7 @@ def test_solver_costs_match_route_costs(method):
     assert m["served"] + m["unserved"] == m["requests"]
 
 
+@pytest.mark.slow
 def test_order_price_is_sum_of_lots():
     client = TestClient(app)
     day = next(s["day"] for s in SC["shipments"]

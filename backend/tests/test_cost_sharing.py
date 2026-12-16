@@ -1,4 +1,5 @@
 """Fair cost sharing: no shipper on a shared trip pays more than their solo trip (T10)."""
+import pytest
 from app.pack import load_pack
 from optimizer import pdptw
 from optimizer.core import build_instance, path_cost
@@ -28,6 +29,7 @@ def test_cap_reports_gap_when_trip_beats_no_one():
     assert uncovered == 300
 
 
+@pytest.mark.slow
 def test_no_shipper_pays_more_than_solo_on_real_day():
     inst = build_instance(load_pack(), "2026-12-01")
     routes, _, _ = pdptw.solve(inst, time_limit_s=3)
@@ -40,6 +42,7 @@ def test_no_shipper_pays_more_than_solo_on_real_day():
             assert abs(sum(b["share_rs"] for b in shares.values()) - r["cost"]) <= len(shares)
 
 
+@pytest.mark.slow
 def test_solo_price_is_cheapest_vehicle_and_cap_holds_for_every_shipper():
     """Fix 1: one solo price (cheapest compatible vehicle) for cap, saving and breakdown."""
     sc = load_pack()
@@ -62,6 +65,7 @@ def test_solo_price_is_cheapest_vehicle_and_cap_holds_for_every_shipper():
                 assert b["saving_vs_solo_rs"] == b["solo_price_rs"] - b["price_rs"]
 
 
+@pytest.mark.slow
 def test_min_fare_applies_to_a_very_short_load_but_never_above_solo():
     """Step 2b-1: a load whose drop is under 1 km from its pickup pays at least min_fare_rs (200),
     capped at its solo price; every price in the day respects both bounds."""
@@ -110,6 +114,7 @@ def _same_load_two_roles():
     return out
 
 
+@pytest.mark.slow
 def test_farmer_pays_less_than_merchant_and_breakdown_adds_up():
     """Step 2b-2: price = base x (1 + margin[role]); the margin is the platform fee; the driver gets
     the base. fuel + driver time + wear = base; base + fee = price."""
@@ -125,6 +130,7 @@ def test_farmer_pays_less_than_merchant_and_breakdown_adds_up():
                 "saving_vs_solo_rs"} <= x.keys()
 
 
+@pytest.mark.slow
 def test_driver_gets_full_trip_cost_when_the_cap_applies():
     """Capped shippers' shortfall: first the uncapped shippers (within their caps), then the platform
     fees; platform_subsidy_rs if the fees are not enough. The driver always gets the trip cost."""

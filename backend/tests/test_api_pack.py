@@ -1,4 +1,5 @@
 """V1 endpoints: new shipment fields (S1/S2/S3, livestock, lots), users, sources, settings."""
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -20,6 +21,7 @@ def post(**kw):
     return client.post("/shipments", json=body)
 
 
+@pytest.mark.slow
 def test_single_multi_and_goods_bookings():
     s2 = post(drop_id="mandi-muhana", quantity_qtl=12).json()
     assert s2["lots"] == 1 and s2["shipments"][0]["drop_id"] == "mandi-muhana"
@@ -100,6 +102,7 @@ def test_sources_and_labels():
     assert client.get("/farm-jobs").json()[0]["source_label"] == "Demo data"
 
 
+@pytest.mark.slow
 def test_multi_drop_quantities():
     """Fix 2: destinations [{location_id, quantity_qtl}]; equal split only when quantities are missing."""
     a, b = mandis(3)[1:3]
@@ -125,6 +128,7 @@ def test_multi_drop_quantities():
         assert trip["price_shares"][given["id"]]["split_mode"] == "given"
 
 
+@pytest.mark.slow
 def test_agent_create_shipment_returns_order_with_lots():
     """Fix 3: the voice agent's tool reads the order-with-lots answer."""
     from agent.tools import call_tool
@@ -141,6 +145,7 @@ def test_agent_create_shipment_returns_order_with_lots():
         assert quote["price_rs"] == sum(b["price_rs"] for b in quote["breakdown"])
 
 
+@pytest.mark.slow
 def test_quote_then_confirm_a_multi_drop_order_with_breakdown():
     """Step 3b: book (multi-drop, quantity per drop) -> quote (planned into the day, breakdown) ->
     confirm (RULES rule 3). FPO above 30 qtl: lots under one order, one price."""

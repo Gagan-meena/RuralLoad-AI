@@ -17,13 +17,15 @@ PERISHABLE_FACTOR = 2        # perishable produce counts double
 HORIZON_MIN = 24 * 60
 
 
-def solve(inst, time_limit_s=10, fixed=None, penalty_rs=None, max_route_km=None):
+def solve(inst, time_limit_s=10, fixed=None, penalty_rs=None, max_route_km=None, initial_routes=None):
     """Optimise one day. `fixed` = {shipment_index: vehicle_index} forces assignments (re-planning).
     A vehicle with fixed shipments is locked: it carries only those, so an accepted trip never
     gains stops its transporter did not agree to. `penalty_rs` = {shipment_index: rupees} replaces
     the unserved penalty (driver modes: a load's price, so it is taken only when it pays its way).
     Each vehicle ends at its end node (home, or `end_id` for a driver heading somewhere).
-    `max_route_km` = {vehicle_index: km} caps a route's total length (driver modes: direct km + detour)."""
+    `max_route_km` = {vehicle_index: km} caps a route's total length (driver modes: direct km + detour).
+    `initial_routes` = {vehicle_index: [node, ...]}: known-feasible routes (accepted trips). Used only when the
+    first-solution heuristic finds nothing - it can fail to rebuild a pinned multi-stop trip with tight windows."""
     V, ships = inst.V, inst.shipments
     n_nodes = 2 * V + 2 * len(ships)
     manager = pywrapcp.RoutingIndexManager(n_nodes, V, list(range(V)), [inst.end_node(v) for v in range(V)])
@@ -111,6 +113,11 @@ def solve(inst, time_limit_s=10, fixed=None, penalty_rs=None, max_route_km=None)
     params.local_search_metaheuristic = routing_enums_pb2.LocalSearchMetaheuristic.GUIDED_LOCAL_SEARCH
     params.time_limit.seconds = int(time_limit_s)
     sol = routing.SolveWithParameters(params)
+    if sol is None and initial_routes:
+        start = routing.ReadAssignmentFromRoutes(
+            [[manager.NodeToIndex(n) for n in initial_routes.get(v, [])] for v in range(V)], True)
+        if start is not None:
+            sol = routing.SolveFromAssignmentWithParameters(start, params)
     if sol is None:
         raise RuntimeError("No feasible plan found")
 

@@ -22,6 +22,7 @@ package = false
 [tool.pytest.ini_options]
 pythonpath = ["backend"]
 testpaths = ["backend/tests"]
+markers = ["slow: plans a day with OR-Tools or runs a long solve (quick run: pytest -m \"not slow\")"]
 
 [dependency-groups]
 dev = [

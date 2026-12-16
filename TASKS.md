@@ -95,9 +95,12 @@ Full spec and a ready prompt per ticket: `SCOPE_V2.md` §12. Cut order if behind
 1. [x] Unpool trips that cost more than their shippers' solo trips added up (eval: 15 / 32 all-capped trips over 15 days, traffic off / demo) – done 16 Dec (N1, `optimizer/unpool.py`); split 1 of 45 such trips in 30 day-runs: the free vehicles are dearer than the busy cheapest ones
    - [ ] N1b (proposed, not agreed): re-solve with costly pairs kept apart (`VehicleVar(p_a) != VehicleVar(p_b)`) so the solver can move the busy cheap vehicles
    - [x] N2 (inserted 16 Dec by the user's plan): request map on `/driver` (tab नक्शे पर लोड, `GET /requests/open?bbox`, public fields only) + farmer "ड्राइवर ढूँढ रहे हैं…" → "ड्राइवर मिल गया" on `/book` (`GET /orders/{id}/status`, polled every 3 s; driver details only for the order's shipper)
-   - [ ] Fix: an accept that lands while a re-plan is running is overwritten (seen in the N2 click-test) – lock plan-changing endpoints
+   - [x] Fix: an accept that lands while a re-plan is running is overwritten – N3a: one lock around plan-changing endpoints
 2. [ ] Hindi voice bot (agent tools already return order + lots + price)
 3. [ ] Start ride (live D3: used capacity from what is on board) + 15-min cancel window
+   - [x] N3a (16 Dec): plan lock; trip states accepted → started → delivered (`/trips/{id}/start`, `/deliver`); order status 4 states; cancel window 15 min (`settings cancel_window_min`, backend 409 "रद्द करने का समय निकल गया", driver `/trips/{id}/cancel`); countdown on `/book` and `/transporter`; fake phones 90000 00xxx; `@pytest.mark.slow`
+   - [ ] Live D3 (used capacity from what is on board) – not built
+   - [ ] Start / deliver / cancel buttons on the `/driver` screen for driver-mode trips (only on `/transporter` now)
 4. [ ] My trips (shipper and driver) + rating after delivery, ratings both ways
 5. [ ] Reject → re-match the load; farmer quota in booking
 6. [ ] Livestock booking click-through in the browser
