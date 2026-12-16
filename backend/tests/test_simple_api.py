@@ -279,3 +279,17 @@ def test_s7a_forecast_uses_the_tested_method_and_labels_synthetic(api):
     assert all(c["level"] in ("busy", "normal", "quiet") and 0 < c["model_wape"] < 1 for c in f["crops"])
     assert by["wheat"]["level"] == "quiet"           # December: wheat is not harvest time (rabi, Mar-May)
     assert api.get("/v2/forecast?weeks=20").status_code == 422
+
+
+def test_demo_speed_switch_moves_the_vehicle_faster(api):
+    farmer, riders = users(api)
+    r = riders[0]
+    lid = api.post("/v2/loads", json={"farmer_id": farmer["id"], "pickup_id": "v446969", "drop_id": "mandi-muhana",
+                                      "item": "onion", "quantity_qtl": 6}).json()["id"]
+    api.post(f"/v2/loads/{lid}/accept", json={"rider_id": r["id"], "vehicle_id": r["vehicles"][0]["id"]})
+    api.post(f"/v2/loads/{lid}/start", json={"rider_id": r["id"]})
+    api.clock["now"] = NOW + timedelta(minutes=2)
+    slow = api.get(f"/v2/loads/{lid}/track?user_id={farmer['id']}").json()
+    fast = api.get(f"/v2/loads/{lid}/track?user_id={farmer['id']}&speed=60").json()
+    assert slow["speedup"] == 10 and fast["speedup"] == 60 and fast["progress"] > slow["progress"]
+    assert api.get(f"/v2/loads/{lid}/track?user_id={farmer['id']}&speed=500").status_code == 422

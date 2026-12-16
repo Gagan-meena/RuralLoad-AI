@@ -72,7 +72,10 @@ export const v2 = {
   resetDemo: () => call<{ users: number; vehicles: number; open_loads: number; load_requests: number; ride_offers: number; ratings: number }>(
     "/v2/demo/reset", { confirm: "RESET" }),
   // S5
-  track: (id: number, userId: number) => call<V2Track>(`/v2/loads/${id}/track?user_id=${userId}`),
+  track: (id: number, userId: number) => {
+    const sp = demoSpeed();
+    return call<V2Track>(`/v2/loads/${id}/track?user_id=${userId}${sp ? `&speed=${sp}` : ""}`);
+  },
   voice: (text: string, mode: "farmer" | "rider", userId?: number) => call<V2Voice>("/v2/voice", { text, mode, user_id: userId }),
   // rider (S4)
   openLoads: (riderId: number) => call<V2Load[]>(`/v2/loads/open?rider_id=${riderId}`),
@@ -86,10 +89,26 @@ export const v2 = {
 
 // ---------- demo session (no OTP): the logged-in user's phone in localStorage ----------
 const KEY = "rl_v2_phone";
+// Inside the split-screen demo (/v2/demo) each phone is an iframe: its user lives in window.name
+// ("rl-as-<phone>", kept across navigation, separate per frame) instead of the shared localStorage.
+const inFrame = () => typeof window !== "undefined" && window.self !== window.top;
+const FRAME = "rl-as-";
 export const session = {
-  phone: () => (typeof window === "undefined" ? null : window.localStorage.getItem(KEY)),
-  set: (phone: string) => window.localStorage.setItem(KEY, phone),
-  clear: () => window.localStorage.removeItem(KEY),
+  phone: () => {
+    if (typeof window === "undefined") return null;
+    if (inFrame()) return window.name.startsWith(FRAME) ? window.name.slice(FRAME.length) : null;
+    return window.localStorage.getItem(KEY);
+  },
+  set: (phone: string) => { if (inFrame()) window.name = FRAME + phone; else window.localStorage.setItem(KEY, phone); },
+  clear: () => { if (inFrame()) window.name = ""; else window.localStorage.removeItem(KEY); },
+};
+
+/** Demo speed of the simulated tracking (null = settings default 10×); shared by all frames. */
+export const SPEED_KEY = "rl_v2_speed";
+export const demoSpeed = (): number | null => {
+  if (typeof window === "undefined") return null;
+  const v = Number(window.localStorage.getItem(SPEED_KEY));
+  return v > 0 ? v : null;
 };
 
 // ---------- labels ----------

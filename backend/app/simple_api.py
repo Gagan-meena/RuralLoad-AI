@@ -412,11 +412,12 @@ def _along(a: dict, b: dict, f: float) -> list[float]:
 
 
 @router.get("/loads/{load_id}/track")
-def track(load_id: int, user_id: int):
+def track(load_id: int, user_id: int, speed: float | None = None):
     """Where the vehicle is: SIMULATED, no GPS (PRD: GPS is out of scope). Only the farmer and the rider
     of the load may ask. After "start" the vehicle drives rider's village -> pickup -> drop in a straight
     line at avg_speed_kmph; demo minutes = real minutes x demo_speedup (settings, 10). It waits at the
-    drop ("पहुँचने वाला है") until the rider presses delivered."""
+    drop ("पहुँचने वाला है") until the rider presses delivered. `speed` (1-120) overrides demo_speedup for the
+    demo speed switch; changing it mid-ride makes the vehicle jump (demo only)."""
     with _db() as db:
         x = db.get(LoadRequest, load_id)
         if not x:
@@ -430,7 +431,9 @@ def track(load_id: int, user_id: int):
         home_id = rider.village_id if rider and rider.village_id and place(rider.village_id) else x.pickup_id
         h = place(home_id)
         km1, km2 = road_km(home_id, x.pickup_id), road_km(x.pickup_id, x.drop_id)
-        kmph, speed = _kmph(), _speedup()
+        if speed is not None and not 1 <= speed <= 120:
+            raise HTTPException(422, "speed must be 1-120")
+        kmph, speed = _kmph(), speed or _speedup()      # demo speed switch (10x / 30x / 60x) or settings
         out = {"load_id": x.id, "status": x.status, "simulated": True, "speedup": speed,
                "home": [h["lat"], h["lon"]], "pickup_at": [p["lat"], p["lon"]], "drop_at": [d["lat"], d["lon"]],
                "home_name": _name(home_id), "to_pickup_km": round(km1, 1), "to_drop_km": round(km2, 1)}
