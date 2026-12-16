@@ -1,5 +1,5 @@
 "use client";
-// S3 farmer home: one big "माल भेजें" button + my loads with their status (refreshed every 5 s).
+// S3 farmer home: big "🎤 बोलकर बुक करें" (S5, opens the form listening) and "माल भेजें" buttons + my loads with their status (refreshed every 5 s).
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import Shell, { useMe } from "@/components/v2/Shell";
@@ -23,6 +23,7 @@ export default function FarmerHome() {
 
   return (
     <Shell title="किसान · Farmer" me={me}>
+      <Link href="/v2/farmer/new?voice=1" className="v2-btn v2-btn-big v2-btn-mic">🎤 बोलकर बुक करें · Book by voice</Link>
       <Link href="/v2/farmer/new" className="v2-btn v2-btn-big">📦 माल भेजें · Send goods</Link>
       {me?.roles.includes("rider") && <Link href="/v2/rider" className="v2-link">🚚 राइडर मोड · Switch to rider</Link>}
       <h2 className="v2-h2">मेरे लोड · My loads</h2>

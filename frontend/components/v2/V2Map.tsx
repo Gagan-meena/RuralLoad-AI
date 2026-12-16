@@ -1,13 +1,15 @@
 "use client";
 // S4 rider map: open loads as pins at their pickup (🌾 crop / 📦 goods; grey if it doesn't fit), the
 // rider's home, the tapped load's pickup -> drop line, and a ride's A -> B line. Straight lines, not roads.
+// S5 tracking: rider's village -> pickup dashed (empty), pickup -> drop solid, 🚚 at the simulated position.
 import "leaflet/dist/leaflet.css";
 import { useEffect } from "react";
 import { CircleMarker, MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from "react-leaflet";
 import L from "leaflet";
-import type { V2Load } from "@/lib/v2";
+import type { V2Load, V2Track } from "@/lib/v2";
 
 const CROPS = new Set(["wheat", "mustard", "bajra", "onion", "potato", "tomato"]);
+const truck = L.divIcon({ className: "", html: '<div class="truck-pin">🚚</div>', iconSize: [40, 40], iconAnchor: [20, 20] });
 const pin = (x: V2Load, selected: boolean) => L.divIcon({
   className: "",
   html: `<div class="req-pin ${CROPS.has(x.item) ? "produce" : "goods"}${x.fits === false ? " nofit" : ""}${selected ? " sel" : ""}">${CROPS.has(x.item) ? "🌾" : "📦"}</div>`,
@@ -27,17 +29,32 @@ function Fit({ points }: { points: [number, number][] }) {
   return null;
 }
 
-export default function V2Map({ loads, home, selected, onSelect, route }: {
-  loads: V2Load[]; home?: [number, number] | null; selected?: number | null; onSelect?: (id: number) => void;
-  route?: { from: [number, number]; to: [number, number] } | null;
+export default function V2Map({ loads = [], home, selected, onSelect, route, track }: {
+  loads?: V2Load[]; home?: [number, number] | null; selected?: number | null; onSelect?: (id: number) => void;
+  route?: { from: [number, number]; to: [number, number] } | null; track?: V2Track | null;
 }) {
   const sel = loads.find((x) => x.id === selected);
-  const fit: [number, number][] = sel?.pickup_at && sel.drop_at ? [sel.pickup_at, sel.drop_at, ...(home ? [home] : [])]
+  const tr = track?.home && track.pickup_at && track.drop_at ? track : null;
+  const fit: [number, number][] = tr ? [tr.home!, tr.pickup_at!, tr.drop_at!]
+    : sel?.pickup_at && sel.drop_at ? [sel.pickup_at, sel.drop_at, ...(home ? [home] : [])]
     : route ? [route.from, route.to] : [...loads.flatMap((x) => (x.pickup_at ? [x.pickup_at] : [])), ...(home ? [home] : [])];
   return (
     <MapContainer center={home ?? [26.9, 75.75]} zoom={10} className="v2-map" scrollWheelZoom>
       <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="&copy; OpenStreetMap" />
       <Fit points={fit} />
+      {tr && (
+        <>
+          <Polyline positions={[tr.home!, tr.pickup_at!]} pathOptions={{ color: "#5E6560", weight: 3, dashArray: "7 7" }} />
+          <Polyline positions={[tr.pickup_at!, tr.drop_at!]} pathOptions={{ color: "#1F4D3A", weight: 5 }} />
+          <CircleMarker center={tr.pickup_at!} radius={8} pathOptions={{ color: "#1F4D3A", fillColor: "#5fb37e", fillOpacity: 1 }}>
+            <Tooltip direction="top">↑ माल यहाँ से · Pickup</Tooltip>
+          </CircleMarker>
+          <CircleMarker center={tr.drop_at!} radius={9} pathOptions={{ color: "#8a5a00", fillColor: "#E3A72F", fillOpacity: 1 }}>
+            <Tooltip direction="top">↓ मंडी · Drop</Tooltip>
+          </CircleMarker>
+          {tr.at && <Marker position={tr.at} icon={truck} zIndexOffset={1000} />}
+        </>
+      )}
       {route && <Polyline positions={[route.from, route.to]} pathOptions={{ color: "#5E6560", weight: 4, dashArray: "8 8" }} />}
       {sel?.pickup_at && sel.drop_at && (
         <>

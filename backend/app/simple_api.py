@@ -16,6 +16,7 @@ from sqlmodel import Session, select
 from app.settings import load_settings, num
 from app.quote import pack
 from app.simple_pricing import detour_km, place, price, road_km
+from app.simple_voice import understand
 from db.models import LoadRequest, Rating, RideOffer, User, Vehicle, now_ist
 from db.session import get_engine
 
@@ -391,3 +392,77 @@ def rate(body: RatingIn):
         db.commit()
         db.refresh(g)
         return g.model_dump()
+
+
+# ---------- S5: tracking (simulated) and voice ----------
+def _speedup() -> float:
+    return float(num(load_settings()["demo_speedup"]))
+
+
+def _kmph() -> float:
+    return float(num(load_settings()["routing_fallback"]["avg_speed_kmph"]))
+
+
+def _along(a: dict, b: dict, f: float) -> list[float]:
+    f = max(0.0, min(1.0, f))
+    return [round(a["lat"] + (b["lat"] - a["lat"]) * f, 5), round(a["lon"] + (b["lon"] - a["lon"]) * f, 5)]
+
+
+@router.get("/loads/{load_id}/track")
+def track(load_id: int, user_id: int):
+    """Where the vehicle is: SIMULATED, no GPS (PRD: GPS is out of scope). Only the farmer and the rider
+    of the load may ask. After "start" the vehicle drives rider's village -> pickup -> drop in a straight
+    line at avg_speed_kmph; demo minutes = real minutes x demo_speedup (settings, 10). It waits at the
+    drop ("पहुँचने वाला है") until the rider presses delivered."""
+    with _db() as db:
+        x = db.get(LoadRequest, load_id)
+        if not x:
+            raise HTTPException(404, "Load not found")
+        if user_id not in (x.farmer_id, x.rider_id):
+            raise HTTPException(403, "Only the farmer and the rider of this load can see where it is")
+        if x.status in ("open", "cancelled"):
+            return {"load_id": x.id, "status": x.status, "phase": None, "simulated": True}
+        rider = db.get(User, x.rider_id)
+        p, d = place(x.pickup_id), place(x.drop_id)
+        home_id = rider.village_id if rider and rider.village_id and place(rider.village_id) else x.pickup_id
+        h = place(home_id)
+        km1, km2 = road_km(home_id, x.pickup_id), road_km(x.pickup_id, x.drop_id)
+        kmph, speed = _kmph(), _speedup()
+        out = {"load_id": x.id, "status": x.status, "simulated": True, "speedup": speed,
+               "home": [h["lat"], h["lon"]], "pickup_at": [p["lat"], p["lon"]], "drop_at": [d["lat"], d["lon"]],
+               "home_name": _name(home_id), "to_pickup_km": round(km1, 1), "to_drop_km": round(km2, 1)}
+        if x.status == "accepted":
+            return out | {"phase": "waiting", "at": out["home"], "km_left": round(km1, 1),
+                          "eta_min": round(km1 / kmph * 60), "progress": 0.0}
+        if x.status == "delivered":
+            return out | {"phase": "delivered", "at": out["drop_at"], "km_left": 0.0, "eta_min": 0, "progress": 1.0}
+        sim_min = max(0.0, (_now() - x.started_at).total_seconds() / 60) * speed
+        km_done = sim_min / 60 * kmph
+        if km_done < km1:
+            left = km1 - km_done
+            return out | {"phase": "to_pickup", "at": _along(h, p, km_done / km1 if km1 else 1),
+                          "km_left": round(left, 1), "eta_min": round(left / kmph * 60),
+                          "progress": round(km_done / (km1 + km2), 3)}
+        if km_done < km1 + km2:
+            left = km1 + km2 - km_done
+            return out | {"phase": "to_drop", "at": _along(p, d, (km_done - km1) / km2 if km2 else 1),
+                          "km_left": round(left, 1), "eta_min": round(left / kmph * 60),
+                          "progress": round(km_done / (km1 + km2), 3)}
+        return out | {"phase": "at_drop", "at": out["drop_at"], "km_left": 0.0, "eta_min": 0, "progress": 1.0}
+
+
+class VoiceIn(BaseModel):
+    text: str = Field(min_length=1, max_length=300)
+    mode: str = Field(pattern="^(farmer|rider)$")
+    user_id: int | None = None
+
+
+@router.post("/voice")
+def voice(body: VoiceIn):
+    """Turn one sentence (from the browser's speech-to-text, or typed) into form fields. Saves nothing."""
+    home = None
+    if body.user_id is not None:
+        with _db() as db:
+            u = db.get(User, body.user_id)
+            home = u.village_id if u and u.village_id and place(u.village_id) else None
+    return understand(body.text, body.mode, _now(), home)

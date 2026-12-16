@@ -27,7 +27,7 @@ From here the app is a plain rural "book a vehicle" app (like Uber for loads).
 | S2 | Simple pricing + `/v2` API on SQLite + plain page `/v2` | 20 min | done 16 Dec |
 | S3 | Login screen + farmer screens (`/v2`, `/v2/farmer`, `/new`, `/load/[id]`) | 20 min | done 16 Dec |
 | S4 | Rider screens (find loads, I'm going to ___, my trip) – `/v2/rider` | 20 min | done 16 Dec |
-| S5 | Tracking, rating, speaker button | 20 min | |
+| S5 | Tracking, rating, speaker button (+ mic) | 20 min | done 16 Dec (rating was done in S3/S4) |
 
 Farmer flow: माल भेजें → price → waiting for driver → driver found (name, phone) → on the way → delivered → rate driver.
 Rider flow: लोड खोजें (map + list) → accept; or "मैं ___ जा रहा हूँ" → loads along the way.

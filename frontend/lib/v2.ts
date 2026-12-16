@@ -24,6 +24,15 @@ export type V2Load = {
   farmer_rating_avg: number | null; farmer_rating_count: number;
   pickup_km?: number | null; fits?: boolean; detour_km?: number;   // rider views (S4)
 };
+export type V2Track = {
+  load_id: number; status: V2Status; simulated: true; phase: "waiting" | "to_pickup" | "to_drop" | "at_drop" | "delivered" | null;
+  speedup?: number; home?: [number, number]; pickup_at?: [number, number]; drop_at?: [number, number]; at?: [number, number];
+  home_name?: string; to_pickup_km?: number; to_drop_km?: number; km_left?: number; eta_min?: number; progress?: number;
+};
+export type V2Voice = {
+  text: string; mode: "farmer" | "rider"; from_id: string | null; to_id: string | null; from_name: string | null; to_name: string | null;
+  quantity_qtl: number | null; item: string | null; when: string | null; used_home: boolean; missing: string[]; reply: string;
+};
 export type V2Ride = { id: number; user_id: number; vehicle_id: number; from_id: string; to_id: string; from: string; to: string;
   depart_at: string; free_qtl: number; status: string };
 export type V2Place = { id: string; name: string; type: string; lat: number; lon: number };
@@ -52,6 +61,9 @@ export const v2 = {
   load: (id: number, userId: number) => call<V2Load>(`/v2/loads/${id}?user_id=${userId}`),
   cancel: (id: number, userId: number) => call<V2Load>(`/v2/loads/${id}/cancel`, { user_id: userId }),
   rate: (b: { load_id: number; from_user: number; stars: number; comment?: string }) => call<unknown>("/v2/ratings", b),
+  // S5
+  track: (id: number, userId: number) => call<V2Track>(`/v2/loads/${id}/track?user_id=${userId}`),
+  voice: (text: string, mode: "farmer" | "rider", userId?: number) => call<V2Voice>("/v2/voice", { text, mode, user_id: userId }),
   // rider (S4)
   openLoads: (riderId: number) => call<V2Load[]>(`/v2/loads/open?rider_id=${riderId}`),
   accept: (id: number, riderId: number, vehicleId: number) => call<V2Load>(`/v2/loads/${id}/accept`, { rider_id: riderId, vehicle_id: vehicleId }),

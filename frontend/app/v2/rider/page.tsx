@@ -4,13 +4,18 @@
 //   🛣️ मैं ___ जा रहा हूँ  from / to / when / free space -> POST /v2/rides -> loads along the way (≤ 15 km detour)
 //   🚚 मेरी ट्रिप        my accepted loads: ▶ start, 📞 farmer, cancel (15 min), ✓ delivered, rate the farmer
 // First come, first served: if another rider was faster the accept returns 409 and the list refreshes.
+// S5: 🔊 on offer and trip cards, 🎤 in "मैं जा रहा हूँ", simulated position + map on the started trip.
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import SpeakButton from "@/components/SpeakButton";
 import Shell, { useMe } from "@/components/v2/Shell";
+import VoiceBox from "@/components/v2/VoiceBox";
 import { leftLabel, useSecondsLeft } from "@/lib/countdown";
+import { driverLoadText, v2TripText, v2WhereText } from "@/lib/speech";
 import {
-  itemName, nextHalfHour, place, rs, STATUS, v2, VEHICLE, when, type V2Load, type V2Place, type V2Ride, type V2User,
+  itemName, nextHalfHour, place, rs, STATUS, v2, VEHICLE, when,
+  type V2Load, type V2Place, type V2Ride, type V2Track, type V2User, type V2Voice,
 } from "@/lib/v2";
 
 const V2Map = dynamic(() => import("@/components/v2/V2Map"), { ssr: false, loading: () => <div className="v2-map v2-map-loading">नक्शा…</div> });
@@ -165,6 +170,8 @@ function OfferCard({ x, selected, busy, disabled, onSelect, onAccept }: {
         {x.detour_km != null && <> · अतिरिक्त · detour {x.detour_km} km</>}
         {" "}· {x.farmer_name}{x.farmer_rating_avg ? ` ★ ${x.farmer_rating_avg}` : ""}
       </div>
+      <SpeakButton text={driverLoadText({ qtl: x.quantity_qtl, commodity: x.item, from: place(x.pickup, x.pickup_id),
+        to: [place(x.drop, x.drop_id)], earnRs: x.earn_rs }) + (x.pickup_km != null ? ` आपसे ${x.pickup_km} किलोमीटर दूर।` : "")} />
       {x.fits === false ? (
         <p className="v2-note">⚠ आपकी गाड़ी में नहीं आएगा · Doesn&apos;t fit your vehicle</p>
       ) : (
@@ -191,9 +198,18 @@ function GoingForm({ me, places, busy, onRide }: {
   useEffect(() => { if (places.length && from) setFromText(label(from)); },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [places.length]);
+  const onVoice = (v: V2Voice) => {
+    if (v.from_id) { setFrom(v.from_id); setFromText(label(v.from_id)); }
+    if (v.to_id) setTo(v.to_id);
+    if (v.quantity_qtl) setFree(Math.min(veh?.capacity_qtl ?? v.quantity_qtl, v.quantity_qtl));
+    if (v.when) setDepart(v.when);
+    if (v.to_id) return "रास्ते के लोड दिखाएँ दबाएँ।";
+  };
   const sorted = [...places].sort((a, b) => Number(b.type === "mandi") - Number(a.type === "mandi") || label(a.id).localeCompare(label(b.id)));
   if (!veh) return <p className="v2-error">आपके नाम कोई गाड़ी नहीं · No vehicle registered</p>;
   return (
+    <>
+    <VoiceBox mode="rider" userId={me.id} onResult={onVoice} example="मैं मुहाना मंडी जा रहा हूँ, 15 क्विंटल जगह है, शाम 5 बजे" />
     <div className="v2-card">
       <label className="v2-field">
         <span>📍 कहाँ से · From</span>
@@ -225,6 +241,7 @@ function GoingForm({ me, places, busy, onRide }: {
         {busy ? "…" : "🛣️ रास्ते के लोड दिखाएँ · Show loads on my way"}
       </button>
     </div>
+    </>
   );
 }
 
@@ -234,6 +251,15 @@ function TripCard({ x, me, onChange }: { x: V2Load; me: V2User; onChange: () => 
   const [error, setError] = useState<string | null>(null);
   const [stars, setStars] = useState(0);
   const left = useSecondsLeft(x.status === "accepted" && x.cancel_left_s != null ? Date.now() + x.cancel_left_s * 1000 : null);
+  const [track, setTrack] = useState<V2Track | null>(null);
+  useEffect(() => {   // x is a new object on every 5 s refresh: re-read the position then
+    if (x.status !== "accepted" && x.status !== "started") { setTrack(null); return; }
+    let stop = false;
+    v2.track(x.id, me.id).then((t) => { if (!stop) setTrack(t); }).catch(() => {});
+    return () => { stop = true; };
+  }, [x, me.id]);
+  const drop = place(x.drop, x.drop_id);
+  const where = track?.phase ? v2WhereText({ phase: track.phase, kmLeft: track.km_left, etaMin: track.eta_min, drop, who: "rider" }) : "";
   const act = async (kind: "start" | "deliver" | "cancel" | "rate") => {
     setBusy(kind);
     setError(null);
@@ -258,6 +284,20 @@ function TripCard({ x, me, onChange }: { x: V2Load; me: V2User; onChange: () => 
       <div>↑ {place(x.pickup, x.pickup_id)} → ↓ {place(x.drop, x.drop_id)} · {x.breakdown?.km} km</div>
       <div className="v2-muted">तैयार · Ready {when(x.ready_at)} · आप कमाएँगे <b>{rs(x.earn_rs)}</b></div>
       <div>👨‍🌾 {x.farmer_name}{x.farmer_rating_avg ? ` ★ ${x.farmer_rating_avg}` : ""}</div>
+      {track?.phase && (track.phase === "to_pickup" || track.phase === "to_drop" || track.phase === "at_drop") && (
+        <div className="v2-where">
+          <b>{track.phase === "to_pickup" ? `↑ माल उठाने ${place(x.pickup, x.pickup_id)} · To pickup`
+            : track.phase === "to_drop" ? `↓ ${drop} · To drop` : `📍 ${drop} पहुँच गए · Arrived`}</b>
+          {track.phase !== "at_drop" && <div className="v2-where-big">{track.km_left} km · ~{track.eta_min} min</div>}
+          <div className="v2-progress" aria-hidden><i style={{ width: `${Math.round((track.progress ?? 0) * 100)}%` }} /></div>
+          <V2Map track={track} />
+          <p className="v2-muted">डेमो: नकली ट्रैकिंग, {track.speedup}× तेज़ · Demo: simulated, {track.speedup}× speed</p>
+        </div>
+      )}
+      {(x.status === "accepted" || x.status === "started") && (
+        <SpeakButton text={[v2TripText({ farmer: x.farmer_name ?? "", phone: x.farmer_phone, qtl: x.quantity_qtl, item: x.item,
+          from: place(x.pickup, x.pickup_id), to: drop, earnRs: x.earn_rs }), where].filter(Boolean).join(" ")} />
+      )}
       {error && <p className="v2-error">{error}</p>}
       {(x.status === "accepted" || x.status === "started") && x.farmer_phone && (
         <a className="v2-btn v2-call" href={`tel:${x.farmer_phone}`}>📞 किसान · Farmer {x.farmer_phone}</a>

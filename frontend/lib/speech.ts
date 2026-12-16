@@ -153,3 +153,29 @@ export function whereText(x: {
     return `आपका माल ${x.dropName ?? "मंडी"} से ${x.dropKm} किलोमीटर दूर है, लगभग ${Math.round(x.dropEta ?? 0)} मिनट।${before}`;
   return "आपका माल पहुँच गया।";
 }
+
+// ---------- simple app (/v2, step S5) ----------
+
+/** Farmer price card before booking. */
+export const v2PriceText = (x: { qtl: number; item: string; from: string; to: string; km: number; vehicle: string; priceRs: number }) =>
+  `${sayLoad(x.qtl, x.item)}, ${x.from} से ${x.to} तक, ${Math.round(x.km)} किलोमीटर, ${VEHICLE[x.vehicle] ?? x.vehicle} गाड़ी से। ` +
+  `आपकी कीमत ${sayRs(x.priceRs)}। बुक करने के लिए हरा बटन दबाएँ।`;
+
+/** "📍 गाड़ी कहाँ है?" for /v2 (simulated tracking: demo minutes). */
+export function v2WhereText(x: { phase: string | null; kmLeft?: number; etaMin?: number; drop: string; who: "farmer" | "rider" }): string {
+  const km = `${x.kmLeft ?? 0} किलोमीटर`, min = `लगभग ${Math.round(x.etaMin ?? 0)} मिनट`;
+  switch (x.phase) {
+    case "waiting": return x.who === "farmer"
+      ? `ड्राइवर ने अभी यात्रा शुरू नहीं की।${(x.kmLeft ?? 0) < 0.5 ? " ड्राइवर आपके गाँव में ही है।" : ` शुरू करने के बाद ${min} में पहुँचेगा।`}` : `यात्रा शुरू करें। माल उठाने की जगह ${km} दूर है।`;
+    case "to_pickup": return x.who === "farmer" ? `गाड़ी आपसे ${km} दूर है, ${min} में पहुँचेगी।` : `माल उठाने की जगह ${km} दूर है, ${min}।`;
+    case "to_drop": return `माल ${x.drop} से ${km} दूर है, ${min} में पहुँचेगा।`;
+    case "at_drop": return x.who === "farmer" ? `गाड़ी ${x.drop} पहुँच गई है।` : `आप ${x.drop} पहुँच गए। माल उतारकर पहुँचा दिया दबाएँ।`;
+    case "delivered": return "माल पहुँच गया।";
+    default: return "";
+  }
+}
+
+/** Rider's trip card: who, where, phone, earnings. */
+export const v2TripText = (x: { farmer: string; phone?: string | null; qtl: number; item: string; from: string; to: string; earnRs: number | null }) =>
+  `किसान ${x.farmer}। ${sayLoad(x.qtl, x.item)}, ${x.from} से उठाकर ${x.to} पहुँचाना है। ` +
+  (x.phone ? `फ़ोन नंबर: ${sayPhone(x.phone)}। ` : "") + `आप कमाएँगे ${sayRs(x.earnRs)}।`;

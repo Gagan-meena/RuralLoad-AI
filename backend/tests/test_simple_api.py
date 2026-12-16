@@ -175,3 +175,53 @@ def test_s4_open_loads_for_a_rider(api):
     farmer, _ = users(api)
     assert api.get(f"/v2/loads/open?rider_id={farmer['id']}").status_code == 403   # farmers only: not a rider
     assert len(api.get("/v2/loads/open").json()) == 12
+
+
+# ---------- S5: simulated tracking and voice ----------
+def test_s5_tracking_moves_home_to_pickup_to_drop(api):
+    farmer, riders = users(api)
+    rider = riders[0]
+    load = api.post("/v2/loads", json={"farmer_id": farmer["id"], "pickup_id": "v446969", "drop_id": "mandi-muhana",
+                                       "item": "onion", "quantity_qtl": 6, "ready_at": "2026-12-27T09:00"}).json()
+    url = f"/v2/loads/{load['id']}/track"
+    assert api.get(f"{url}?user_id={farmer['id']}").json()["phase"] is None             # open: nothing to track
+    api.post(f"/v2/loads/{load['id']}/accept", json={"rider_id": rider["id"], "vehicle_id": rider["vehicles"][0]["id"]})
+    assert api.get(f"{url}?user_id={riders[1]['id']}").status_code == 403               # other riders: no
+    t = api.get(f"{url}?user_id={farmer['id']}").json()
+    assert t["phase"] == "waiting" and t["simulated"] and t["at"] == t["home"] and t["speedup"] == 10
+    api.post(f"/v2/loads/{load['id']}/start", json={"rider_id": rider["id"]})
+    km1, km2, kmph = t["to_pickup_km"], t["to_drop_km"], 30
+    seen = []
+    for km_driven in (km1 / 2, km1 + km2 / 2, km1 + km2 + 1):   # demo speed x10: real min = demo min / 10
+        api.clock["now"] = NOW + timedelta(minutes=km_driven / kmph * 60 / 10)
+        seen.append(api.get(f"{url}?user_id={farmer['id']}").json())
+    assert [s["phase"] for s in seen] == ["to_pickup", "to_drop", "at_drop"]
+    assert abs(seen[0]["km_left"] - km1 / 2) < 0.15 and abs(seen[1]["km_left"] - km2 / 2) < 0.15   # km to the next stop
+    assert 0 < seen[0]["progress"] < seen[1]["progress"] < 1
+    assert seen[2]["at"] == t["drop_at"] and seen[2]["status"] == "started"          # waits for "delivered"
+    api.post(f"/v2/loads/{load['id']}/deliver", json={"rider_id": rider["id"]})
+    assert api.get(f"{url}?user_id={rider['id']}").json()["phase"] == "delivered"
+
+
+@pytest.mark.parametrize("text,mode,want", [
+    ("जलसू से मुहाना मंडी 12 क्विंटल प्याज़", "farmer", ("v446969", "mandi-muhana", 12, "onion")),
+    ("भट्टों की गली से जयपुर मंडी आठ क्विंटल आलू", "farmer", ("v144227", "mandi-muhana", 8, "potato")),
+    ("फागी मंडी तक 20 क्विंटल गेहूं", "farmer", ("HOME", "mandi-phagi-3", 20, "wheat")),
+    ("Jalsoo se Muhana mandi 15 quintal tomato", "farmer", ("v446969", "mandi-muhana", 15, "tomato")),
+    ("दूदू से फागी जा रहा हूं", "rider", ("v313487", "mandi-phagi-3", None, None)),
+    ("मैं मुहाना मंडी जा रहा हूँ 15 क्विंटल जगह है", "rider", (None, "mandi-muhana", 15, None)),
+    ("बगरू जा रहा हूँ", "rider", (None, None, None, None)),        # not in the pack: nothing guessed
+])
+def test_s5_voice_sentence_to_fields(api, text, mode, want):
+    me = api.post("/v2/login", json={"phone": "9000000002"}).json()    # Prakash Kumawat, home Jalsoo
+    o = api.post("/v2/voice", json={"text": text, "mode": mode, "user_id": me["id"]}).json()
+    frm = me["village_id"] if want[0] == "HOME" else want[0]
+    assert (o["from_id"], o["to_id"], o["quantity_qtl"], o["item"]) == (frm, *want[1:])
+    assert o["reply"].startswith("समझा" if want[1] else "समझ नहीं")
+
+
+def test_s5_voice_time_words(api):
+    o = api.post("/v2/voice", json={"text": "कल सुबह 10 क्विंटल बाजरा मुहाना मंडी", "mode": "farmer"}).json()
+    assert o["when"] == "2026-12-28T07:00" and o["quantity_qtl"] == 10 and "from" in o["missing"]
+    assert api.post("/v2/voice", json={"text": "शाम 5 बजे", "mode": "rider"}).json()["when"] == "2026-12-27T17:00"
+    assert api.post("/v2/voice", json={"text": "x", "mode": "boss"}).status_code == 422

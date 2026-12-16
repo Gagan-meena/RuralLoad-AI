@@ -4,7 +4,10 @@
 > (section 0 + steps S1–S5). The optimizer version below is history, kept as tag `v1-optimizer` (commit `f5f1654`)
 > for the pitch numbers; its code stays in the repo but is hidden from the new app.
 >
-> **S4 done (uncommitted, with S2 + S3):** rider **http://localhost:3000/v2** → tap Kailash Jat → 🔍 लोड खोजें (map + list) →
+> **S5 done (uncommitted, with S2–S4):** 🎤 "बोलकर बुक करें" on farmer home (type box if no mic), 🔊 on every card,
+> simulated 🚚 tracking on the farmer status page and rider trip card. Real-mic check still to do by a person in Chrome.
+>
+> **S4 done:** rider **http://localhost:3000/v2** → tap Kailash Jat → 🔍 लोड खोजें (map + list) →
 > ✓ स्वीकार करें → 🚚 मेरी ट्रिप (▶ start, ✓ delivered, rate farmer); 🛣️ मैं जा रहा हूँ → loads on the way. Next: **S5**.
 >
 > **S3 done:** login **http://localhost:3000/v2** (phone or tap a demo user; role picker for

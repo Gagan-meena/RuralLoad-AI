@@ -339,3 +339,21 @@ button.link { background: none; border: 0; color: var(--green-2); font-weight: 6
 .v2-trip.started { border-color: var(--green-2); }
 .v2-trip.delivered { background: #f6f8f7; }
 .v2-rate { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+/* S5 voice, speaker, tracking */
+.v2-voice { gap: 8px; }
+.v2-mic { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 64px; border-radius: 16px;
+  border: 0; background: var(--mustard); color: var(--ink); font-size: 18px; font-weight: 800; cursor: pointer; }
+.v2-mic-icon { font-size: 28px; }
+.v2-mic.on { background: #c0392b; color: #fff; animation: v2-mic-pulse 1.2s ease-in-out infinite; }
+@keyframes v2-mic-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(192,57,43,.5); } 50% { box-shadow: 0 0 0 10px rgba(192,57,43,0); } }
+.v2-example { margin: 0; font-size: 13px; }
+.v2-voice-type { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+.v2-voice-type .v2-btn { width: auto; padding: 0 14px; }
+.v2-reply { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--tint); font-weight: 600; line-height: 1.5; }
+.v2-btn-mic { background: var(--mustard); color: var(--ink); }
+.v2-check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+.v2-where { display: flex; flex-direction: column; gap: 6px; }
+.v2-where-big { font-size: 24px; font-weight: 800; color: var(--green); }
+.v2-progress { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.v2-progress i { display: block; height: 100%; background: var(--green); transition: width .8s; }
+.v2-card .speak { margin-top: 2px; }
