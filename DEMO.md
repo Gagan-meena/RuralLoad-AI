@@ -21,7 +21,9 @@ All shipments, users and vehicles are **demo data** (synthetic, data pack v2.1).
 | `TRAFFIC_MODE=demo` (default) | **7–23 % lower, median 18 %** | 10 / 5 (solo 10 / 3 – same impossible windows) |
 
 Say "about 20 % cheaper per quintal than each shipper booking the cheapest vehicle alone, on synthetic data". Synthetic data – never claim it as measured in the field.
-Platform money is not always positive: with demo traffic one day lost ₹7,958 (subsidy to keep drivers whole); over 15 days the platform keeps ₹14,783 net (traffic off: ₹38,002, every day positive).
+Platform money is not always positive: with demo traffic one day lost ₹7,958 (subsidy to keep drivers whole); over 15 days the platform keeps ₹14,783 net (traffic off: ₹38,002, every day positive). A re-run on 16 Dec (step N1) gave worst day −₹2,919, Σ ₹20,687 (demo) and Σ ₹38,529 (off) – OR-Tools varies between runs; quote ranges, not one day.
+
+If asked why the platform ever pays: a few shared trips cost more than their shippers' solo trips together, because the cheapest vehicles are busy elsewhere. After solving we split such a trip when free vehicles can do it cheaper (step N1); on synthetic data that happened once in 30 day-runs – the free vehicles were usually dearer.
 
 Return loads are **not** a pitch number (pooled vs separate flips between runs).
 

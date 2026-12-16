@@ -1,112 +1,133 @@
-# HANDOFF – RuralLoad AI (updated 16 Dec 2026, session 3: V1 done)
+# HANDOFF – RuralLoad AI (updated 16 Dec 2026, session 5 – step N1 done)
 
-Read this first in a new chat, then **`SCOPE_V2.md`**, `TASKS.md` and `MEMORY.md`. Everything else is in
-`PRD.md`, `ARCHITECTURE.md`, `RULES.md`, `DESIGN.md`, `SECURITY.md` – all at the **repo root**
-(the `docs/` folder is empty; prompts that say `docs/X.md` mean `X.md` at the root).
+Read this first in a new chat, then **`TASKS.md`** (next-session order at the bottom), **`MEMORY.md`**
+(decisions table + log + results), **`DEMO.md`** (pitch numbers, what is not done) and **`SCOPE_V2.md`**.
+Everything else is in `PRD.md`, `ARCHITECTURE.md`, `RULES.md`, `DESIGN.md`, `SECURITY.md` – all at the
+**repo root** (the `docs/` folder is empty; prompts that say `docs/X.md` mean `X.md` at the root).
+
+## 0. Rules for the assistant (from the user – never break)
+
+- **Never commit.** No `git commit / reset / rm / push / add` – the user makes every commit. When work is
+  ready, give them the exact commands and a commit message. Read-only git (`status`, `log`, `diff`) is fine.
+  Pasted plans that say "commit" mean "give me the message".
+- Work **one step at a time**; end each step with the **test pass/fail count first**, then what changed
+  (files), numbers asked for, "anything not done", and how to see it on **localhost** (URL + clicks).
+- After each step: tick `TASKS.md`, add a log line (and decisions) to `MEMORY.md`, update this file.
+- Numbers must be measured, labelled synthetic, and quoted honestly (PRD rule 6). Say when something
+  is a deviation from the instruction and why.
+- Screenshots: the user can't see files on this machine – open them yourself (Read tool) and describe
+  what is in them (Hindi labels, route lines).
 
 ## 1. Where we are
 
-- **Deadline pressure:** finale demo 27 Dec 2026, Bangalore Palace. The team's plan was to build the expanded scope in one long day (timetable in `SCOPE_V2.md` §9).
-- **Done:** Phase 1 core (T10–T13), dashboard (T20–T22, 19 Dec gate met), **transporter screen T23** (`/transporter`), real-data forecast (T42).
-- **Scope expanded on 16 Dec** – driver modes D1/D2/D3, shipper S1/S2/S3, livestock, farm work, mileage pricing with farmer/merchant margins, anti-cheat, ratings, free rejection, demo traffic, Hindi voice, more ML. **All of it is in `SCOPE_V2.md`** with a ready prompt per ticket (§12).
-- Docs already updated for the new scope (V1a ticked). **V1 done (session 3)**: API, eval and dashboard run on pack v2.1; §11 items 5, 7, 9 and 15 handled. V2 done (step 2a: driver modes D1–D3, demo traffic). 2b-1 and 2b-2 done (D1 pricing, min fare, margins = platform fee, shortfall rule, driver earnings; see DEMO.md). Steps 3a–3b done (`/driver`, `/book`), wrap-up W done (DEMO.md 'Not done yet'). **Next-session order:** unpool trips that cost more than their shippers' solos together → voice bot → start ride (live D3) + 15-min cancel window → My trips + rating → reject re-match + quota → livestock click-through → farm work + driving hours → Chomu demo scenario (details in TASKS.md). Then the rest of V4 → V9.
-- Data pack **v2.1** (more real data; problems 1–4 fixed and re-checked 16 Dec, Muhana at the team point): `data/pack/` – `real/` (CEDA monthly arrivals, PMGSY facilities, VAHAN registrations, Delhivery trips), `reference/settings.json`, `synthetic/` (locations are real PMGSY points). Check results and open points in `SCOPE_V2.md` §11. Regenerate with `uv run python data/pack/generate_pack.py` (writes `synthetic/_checks.json`). Leftovers at the root: `ruralload_data_pack.zip` (v1) and an empty `ruralload_data_pack/` – ask before deleting.
-- Tests: `uv run pytest -q` → **50 passed** (~180 s). Frontend: `npx tsc --noEmit` and `npm run lint` clean.
-- **Git since 16 Dec** (branch `main`, first commit `2f29e71`, made by the user). The user commits themselves; give them the message and steps.
-- Servers: session 3 started backend :8000 and frontend :3000 for the user's localhost check (in-memory state; restart = fresh plans).
+- **Finale demo 27 Dec 2026** (Bangalore Palace). Build target was 17:00 on 16 Dec.
+- **Done (all on pack v2.1, synthetic loads on real PMGSY places):**
+  - Planner: OR-Tools PDPTW with multi-drop runs, livestock never mixed, vehicle end points (driver modes),
+    demo traffic (planner = vehicle's average factor over its working hours × 1.10), `late` metric.
+  - Pricing: solo = cheapest compatible vehicle that meets the window; price = base × (1 + margin) where
+    the **margin is the platform fee** (farmer/FPO 5 %, merchant/input dealer 15 %); cap price ≤ solo × (1 + margin);
+    minimum fare ₹200 (never above solo); driver always gets the full trip cost (platform pays any gap:
+    `platform_subsidy_rs`, per trip, not pooled); D1/D3/D2 price = extra cost + 50 % of (solo − extra), capped.
+  - Driver API + screen **`/driver`** (D1 कहीं जा रहे हैं / D2 लोड खोजें / D3 जगह खाली है; Hindi first,
+    English toggle; Accept all = one trip; accepted loads stay on the next search; Reject = no penalty).
+  - Booking screen **`/book`** (farmer/FPO/merchant/input dealer; produce/goods/livestock; up to 3 mandis
+    with qty per drop; quote → "कीमत कैसे बनी" breakdown card → Confirm/Cancel; FPO > 30 qtl → lots, one price).
+  - Earlier: dashboard `/`, transporter `/transporter`, compare table, forecast (T42).
+- **Step N1 (unpool) done in session 5** – `optimizer/unpool.py`, called after OR-Tools in `app/main.py::_run` and in
+  `eval/compare.py` (before/after rows from one solve). It split only 1 of 45 over-solo trips in 30 day-runs (free
+  vehicles are dearer than the busy cheapest ones); N1b (re-solve with costly pairs kept apart) is proposed, not agreed.
+- **Next-session order** (TASKS.md bottom): ~~unpool~~ (done) →
+  Hindi voice bot → start ride (live D3) + 15-min cancel window → My trips + rating → reject re-match + quota →
+  livestock click-through → farm work + driving hours → Chomu demo scenario. Then the rest of V4–V9.
+- **Not done yet** list is at the top of `DEMO.md`.
+- Tests: `uv run pytest -q` → **54 passed** (~190 s). Frontend `npx tsc --noEmit` + `npm run lint` clean.
+- **Git:** branch `main`, commits `2f29e71` (user, everything), `fd8ef97` (user, docs + untrack zips/eval csv),
+  `fbd671f` (assistant – made before the no-commit rule; the user may `git reset --soft HEAD~1` and redo it).
+  No remote yet; push with `gh repo create ruralload-ai --private --source=. --remote=origin --push`.
+  This HANDOFF / MEMORY update is **uncommitted** – the user commits it.
+- Servers left running by session 4: backend :8000 and frontend :3000 (`npm run dev`), clean state.
 
 ## 2. How the user works
 
-- Go **task by task**; after each task the user checks it on **localhost**, so always end with "how to see it" (URL + clicks).
-- Tick the ticket in `TASKS.md` and add a line to `MEMORY.md` after each task.
-- The user pastes terminal output (training runs etc.) and expects it to be checked critically. Two earlier "good" training results were artefacts – always check the data before believing a score.
-- Numbers must be measured and labelled synthetic where they are (PRD rule 6).
-- The user pastes long plans from another assistant. Check them against verified facts (§5) before building – on 16 Dec the plan's data pack had wrong Muhana coordinates, impossible livestock loads and a monthly arrivals file that must not be used for training.
-- Expected pace: one V ticket at a time, test, then show on localhost before the next.
+- The user pastes step instructions written by **another assistant** acting as project manager (timetables,
+  "Step 2a … Max 15 min", review verdicts). Follow the step, but check its claims: on 16 Dec it wrongly said
+  it had updated MEMORY.md, said a test count was missing when it wasn't, and assumed git existed.
+  Point such things out briefly and politely in the report.
+- The user checks every step in the browser; restart the backend before a demo run (state is in memory).
+- Two early forecast "wins" were data artefacts – always check inputs before believing a score.
 
 ## 3. Run it
 
 ```bash
 # repo root
 uv sync
-uv run uvicorn app.main:app --app-dir backend --reload        # http://127.0.0.1:8000/docs
-cd frontend && npm install && npm run dev                      # http://localhost:3000
+uv run uvicorn app.main:app --app-dir backend --port 8000      # http://127.0.0.1:8000/docs
+cd frontend && npm install && npm run dev                       # http://localhost:3000  (/, /transporter, /book, /driver)
 uv run pytest -q
-uv run python eval/compare.py --days 3 --time-limit 5          # solo vs FCFS vs OR-Tools + return-load effect
-uv run python data/pack/generate_pack.py --out /tmp/x     # regenerate the pack elsewhere (same seed → identical); CSVs only written if checks pass
+uv run python eval/compare.py --days 5                          # TRAFFIC_MODE=off|demo (default demo); --results FILE for parallel runs
+uv run python data/pack/generate_pack.py --seed 43 --out DIR    # other seeds (DIR/synthetic, symlink real/ and reference/), PACK_DIR=DIR
 ```
-Start both servers yourself if the user wants to check something; ask before stopping theirs. For click-through tests use a separate backend :8001 + frontend copy :3001.
+Click-tests: Playwright (Python, dev dependency) headless against :3000; scripts used this session were in the
+session scratchpad (gone). Restart the backend after a click-test so the user starts clean.
 
-## 4. What was built this session (files)
+## 4. What session 4 built (16 Dec) – files
 
-| Area | Files | Notes |
+| Step | Files | Notes |
 | --- | --- | --- |
-| Fair price cap (T10) | `backend/optimizer/core.py` (`cap_at_solo`), `backend/tests/test_cost_sharing.py` | Capped shippers pay their solo cost; excess spread by weight; breakdown shows `share_before_cap_rs`, `capped_at_solo` |
-| Re-plan lock | `backend/optimizer/pdptw.py` | Vehicles with accepted trips carry only their accepted shipments (an accepted trip never changes without consent) |
-| OSM towns (T11) | `data/generator/generate.py` | Nominatim coords; Muhana confirmed by team: 26.80630, 75.74921 |
-| GeoJSON (T12) | `backend/app/geo.py`, `GET /plans/{day}/geojson`, `backend/tests/test_geojson.py` | One line per leg: `loaded` / `return` / `empty`; baselines now have stops (`stops_from_nodes`) |
-| Return loads (T13) | `core.summarize`, `GET /compare/{day}`, `eval/compare.py` | Adds `ortools_no_return_loads` row + `return_load_effect` incl. cost vs separate trips |
-| Transporter (T23) | `frontend/app/transporter/page.tsx`, `components/TransporterView.tsx`, `components/TopBar.tsx` | Reject takes `{reason}`; vehicle is off the plan for the day; 409 unless proposed |
-| Dashboard (T20–T22) | `frontend/` (Next.js 15.5, react-leaflet 5): `components/Dashboard.tsx`, `TripMap.tsx`, `CompareTable.tsx`, `lib/api.ts`, `app/globals.css` | DESIGN.md colours; OSM tiles greyed via CSS (CARTO light now needs an API key) |
-| CEDA download | `data/scrapers/ceda_download.py` | `--mode api` (default) – see §5 |
-| Forecast | `backend/ml/train_forecast.py` → `models/` | XGBoost vs moving average vs same-week-last-year; per-crop choice in `models/forecast_metrics.json` |
+| V1 (pack v2.1) | `app/settings.py`, `app/pack.py`, `app/orders.py`, `app/main.py`, `optimizer/*`, `db/schema.sql` | Loader + independent check; orders with lots; multi-drop as one "drop run" node |
+| Fixes 1–4 | `optimizer/pricing.py` | One solo price (cheapest vehicle); per-drop quantities (`split_mode`); agent tools read orders; hour factor |
+| 2a / 2a-4 / 2b-1 | `optimizer/driver.py`, `core.py`, `pdptw.py`, `baselines.py` | Driver modes D1/D2/D3; vehicle `end_id` (node V+2K+v), `fixed_start`; `penalty_rs`, `max_route_km`; demo traffic from `traffic_demo_factors`; average-hours planner factor; solo/FCFS with same times & windows |
+| 2b-2 | `pricing.py` (`cost_shares`, `d1_prices`, `cap_at_solo(floor=)`, `trip_money`) | Margin = platform fee; breakdown fields fuel/driver time/wear = base, base + fee = price; `trip.money` |
+| 3a | `components/DriverView.tsx`, `DriverMap.tsx`, `app/driver/page.tsx` | `POST /driver/offers` (proposed trip → `/trips/{id}/accept`, rule 2), `POST /loads/{id}/reject` |
+| 3b | `components/BookingView.tsx`, `app/book/page.tsx`; `lib/api.ts` | `POST /orders/{id}/quote`, `/confirm`, `/cancel`; accept-all; place-name fix (village literally "Mandi") |
+| W | `eval/compare.py`, `DEMO.md` | `--results`, all-capped trips, daily net platform money; 5 days × 3 seeds |
 
-## 4b. What V1 built (session 3)
-
-| Area | Files | Notes |
-| --- | --- | --- |
-| Settings | `backend/app/settings.py` | Reads `data/pack/reference/settings.json` (`PACK_DIR` env). Vehicle cost = diesel ÷ kmpl + wear per km + driver ₹/h; `routing_fallback` (×1.3, 30 km/h) added to settings |
-| Pack loader | `backend/app/pack.py` | CSVs → in-memory scenario; `origin` pack/user; `check_pack` (independent re-check, all 0 except muhana 1); `public_user` hides phone, masks IDs |
-| Optimizer | `optimizer/core.py`, `pdptw.py`, `baselines.py`, `distances.py` | kg / livestock centi-units; livestock never on board with produce/goods; multi-drop = drop run (one pair; per-drop nodes with same-vehicle constraint made OR-Tools serve nothing); `solo_cheapest` baseline |
-| API | `backend/app/main.py`, `orders.py`, `geo.py` | `POST /shipments` v2 (destinations[], livestock heads, lots); `/users`, `/orders`, `/farm-jobs`, `/settings`, `/data/sources`, `/rejections`; plans have `orders`, stops have `quantity_qtl` |
-| DB | `backend/db/schema.sql` | V1 model; validated in a throwaway postgres:16 container (PostGIS types stubbed) |
-| Pack | `data/pack/generate_pack.py` | Buffers CSVs, writes only after checks; `--out DIR` |
-| Frontend | `lib/api.ts`, `TripMap.tsx`, `Dashboard.tsx`, `TransporterView.tsx`, `globals.css` | Marker style per PMGSY type, permanent labels for mandis only; source banner; livestock / multi-drop chips |
-| Tests | `test_pack.py`, `test_planner_pack.py`, `test_api_pack.py` (+ old ones moved to the pack) | |
+Settings added to `data/pack/reference/settings.json` (generator output unchanged): `routing_fallback`,
+`traffic_mode` (env `TRAFFIC_MODE`), `traffic_buffer_pct` 10, `driver_modes.max_detour_km` 15,
+`pricing.min_fare_rs` 200, `pricing.d1_saving_split` 0.5.
 
 ## 5. Data facts (hard-won – don't rediscover)
 
 - **CEDA Agri-Market** (agmarknet.ceda.ashoka.edu.in): downloads need a one-time sign-in (email + organisation + terms + **OTP typed by the user**). Session is stored in `data/scrapers/.ceda_profile/` (git-ignored, personal – never publish). Never fill the OTP or a user's details without them asking.
 - The popup's date field rejects old start dates → use **API mode**: `POST /api/quantities` from inside the signed-in page, body
   `{state_id 8, district_id 110, commodity_id, start_date, end_date, data_type "quantity", chart_type "datadownload", calculation_type "d"}`.
-  IDs: wheat 1, mustard 12, onion 23, potato 24, bajra 28, tomato 78 (lookups return `census_state_id` / `census_district_id`).
-- **API returns max 1,000 rows, newest first** → script halves windows that hit the cap. Verified: 24 months of wheat 2016–18 match the monthly reference exactly.
-- Downloaded: `data/raw/ceda_api/jaipur_<crop>_quantity.csv` – daily per market, ~90k rows, 2001–2025. Grains 17 markets; vegetables 4–5 markets, dense only from Nov 2014. **All crops miss 31 May–5 Aug 2024 at source.**
-- `data/raw/agmarknet/` = the user's older manual downloads: **capped and gappy – do not train on it.**
-- Overpass API was overloaded; Nominatim works (1 req/s, generic User-Agent).
-- **Data pack (`data/pack/`, 16 Dec):** real values in `reference/settings.json` (diesel ₹98.25/L Jaipur 12 Dec 2026; Tata Ace 7.5 qtl, Bolero Pik-Up 15 qtl / 14.3 kmpl; yields; farm-work rates). Pack v2 adds real PMGSY locations, VAHAN fleet mix and Delhivery travel-time factors (upper bound: parcel trucks incl. hub waiting – never stack with demo traffic). v2.1: one `mandi-muhana` at the team point 26.80630, 75.74921 (set in `settings.json → locations.muhana_mandi`); livestock in units (`max_livestock_units`, not `max_heads`); FPO lots share `order_id`. Open points in `SCOPE_V2.md` §11. `real/arrivals.csv` is monthly – never train the forecast on it.
+  IDs: wheat 1, mustard 12, onion 23, potato 24, bajra 28, tomato 78.
+- **API returns max 1,000 rows, newest first** → script halves windows that hit the cap.
+- `data/raw/ceda_api/jaipur_<crop>_quantity.csv` – daily per market, 2001–2025. **All crops miss 31 May–5 Aug 2024 at source.**
+- `data/raw/agmarknet/` = older manual downloads: **capped and gappy – do not train on it.** `real/arrivals.csv` is monthly – never train on it.
+- **Pack v2.1:** Muhana mandi = team point 26.80630, 75.74921 (`settings.json → locations.muhana_mandi`; the team should still check it on a map). **No Chomu location** – `cc099` Biharipura collection centre (4.4 km away) stands in. The cc099 → Muhana corridor has at most 1 load per day; the D1 demo uses **veh022** (Chauru → Muhana, 1 Dec, 07:00, 3 loads). Livestock in space units (`max_heads` in vehicles.csv ignored). FPO lots share `order_id`. A PMGSY village is literally called "Mandi" (Phagi).
+- Delhivery hour factor = parcel trucks incl. hub waiting (upper bound) – OSRM times only, never stacked with demo traffic; its shape makes 2 pm slower than 8 am, so demo traffic uses `traffic_demo_factors` instead.
 
-## 6. Results so far
+## 6. Results (synthetic data – say so)
 
-**Pack v2.1 (V1, 1–3 Dec, 10 s):** OR-Tools ₹94–115/qtl vs solo nearest vehicle ₹170–240 (45–52 % lower) vs **solo cheapest vehicle ₹123–146 (21–23 % lower – use this in the pitch)**; 0 unserved; utilization 0.40–0.48 vs 0.21–0.25; 14–16 vehicles vs 41–45. Details in MEMORY.md.
+**Final eval, 5 days × 3 seeds (15 day-runs per mode), 10 s, OR-Tools vs solo on the cheapest vehicle (₹/qtl):**
 
-**Old generator scenario (tempo 25 qtl) – no longer applies:**
+| Traffic | OR-Tools ₹/qtl | Solo ₹/qtl | Saving (median) | Unserved OR/solo | Late OR/solo | Daily net platform money | All-capped trips/day |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| off | 78–118 | 99–147 | 12–24 % (20 %) | 1 / 1 | 0 / 0 | ₹590–4,257 | 0–2 |
+| demo | 81–132 | 101–153 | 7–23 % (18 %) | 10 / 10 | 5 / 3 | −₹7,958–3,998 | 1–5 |
 
-**Synthetic optimizer (1 Dec, 5 s limit):** Optimized ₹78/qtl vs Solo ₹131 (40% less), utilization 49% vs 25%, empty share 25% vs 51%, 10 vs 30 vehicles, 0 shippers above solo cost.
-Return loads: 4/4 carried for ₹3,612 extra vs ₹7,646 as separate trips. Empty km for return loads is mixed – **don't headline empty km**.
+0 shippers above solo. Pitch: "about 20 % cheaper per quintal than booking the cheapest vehicle alone, synthetic data".
+Return loads are **not** a pitch number (flip between runs). Demo-traffic unserved/late loads are named in DEMO.md.
 
-**Forecast, real CEDA data, Jaipur district weekly, test Nov 2024–Nov 2025 (WAPE, lower = better):**
-wheat 0.34 / mustard 0.34 / bajra 0.41 with XGBoost (beats moving average 0.51 / 0.47 / 0.68);
-onion / potato / tomato: moving average wins (0.43 / 0.38 / 0.36). Per-crop best overall 0.384.
-The user's "GPU" run actually ran on CPU (NVIDIA driver not loaded; `nvidia-smi` fails) – irrelevant, it trains in seconds.
+**Forecast (real CEDA, Jaipur weekly, test Nov 2024–Nov 2025, WAPE):** wheat 0.34 / mustard 0.34 / bajra 0.41 (XGBoost);
+onion / potato / tomato: moving average wins (0.43 / 0.38 / 0.36).
 
-## 7. Open items / questions
+## 7. Open issues (known, not fixed)
 
-- **V1–V9 (`SCOPE_V2.md`) come first**; T24–T25 are folded into V4, T40–41 into V6, T42c into V7.
-- Still open after that: T44 Li & Lim benchmark (Li & Lim PDPTW, Solomon VRPTW, VRP-REP – for **solver validation, not training**).
-- T42c detail: load `models/forecast_xgb.json` + metrics; moving average for vegetables.
-- Deferred: PostGIS (T30), OSRM road distances (T31), auth (T32).
-- Field work (T60–T64): calls to farmers/drivers, distance check vs Google Maps, Hindi recordings, CEDA prices.
-- Unknown: exact prototype-round artefacts (repo / video / deck).
+- **All-capped trips:** some pooled trips cost more than their shippers' solo trips added up (solver minimises fleet cost) → platform subsidy; one demo day nets −₹7,958 (step W run; −₹2,919 in the N1 run – solver noise). N1 unpool splits only
+  when free vehicles make it cheaper: 1 of 45 trips. Real fix needs the solver to move the busy cheap vehicles (N1b).
+- Demo traffic: planner uses the average factor, so a leg in the 07–10 peak can arrive late (counted as `late`).
+- Driver trips: one accepted trip per A→B is extended by later accepts; accepted trips on a *different* route are not counted in a new search.
+- D2 searches from the vehicle's home (no GPS) – shown on screen.
+- Booking page is bilingual inline (no toggle); livestock booking not clicked through in the browser.
+- Deferred: PostGIS (T30), OSRM road distances (T31), auth (T32), Li & Lim benchmark (T44), field work (T60–T64).
 
 ## 8. Gotchas
 
-- (session 3, fixed) Solo price = cheapest compatible vehicle everywhere (`optimizer/pricing.py`). The stricter cap leaves 1–4 % of trip cost uncovered – V3 decides who carries it.
-- (session 3) Hour factor: real Delhivery factor on OSRM times; fallback with `TRAFFIC_MODE=demo` (default) = settings `traffic_demo_factors` (8 am slower than 2 pm). Planner per vehicle = average factor over its working hours × 1.10; `late` counted. Demo: 14–23 %, 3 unserved, 1 late for every method; `TRAFFIC_MODE=off` → 0 / 0, 21–24 %.
-- (session 3) No `PLAN.md` exists; pasted instructions cite `docs/PLAN.md` – ask the user for it if a step depends on it.
-- (session 3) `vehicles.csv` still has `max_heads`; the loader ignores it on purpose.
-- (session 3) `POST /shipments` now returns `{order_id, lots, quantity_qtl, shipments: [...]}` (was one shipment).
-
-- API state is in memory: any backend restart (incl. `--reload` after editing `backend/`) loses plans and accept / reject state.
-- Re-plan gives every trip a new id (accepted ones too); `POST /plans/{day}` from the dashboard re-plans from scratch and resets accepted trips to proposed.
-- For click-through tests, use a separate backend (:8001) + frontend copy (:3001) so the user's live demo state isn't changed.
+- API state is in memory: a backend restart (incl. `--reload`) loses plans, bookings, accepts and rejects.
+- `POST /plans/{day}` re-plans from scratch (accepted trips back to proposed); `_replan` (quote, cancel, reject) keeps accepted trips.
+- Driver-mode trips (`drvNNNNN`) live in `STATE["driver_trips"]`, not in the day plan; their loads and vehicle are removed from planning.
+- `share_rs` = base (driver's part); `price_rs` = what the shipper pays; orders have `price_rs`, `platform_fee_rs`, `driver_rs`, `solo_price_rs`.
+- OR-Tools time limit is wall-clock: running several evals in parallel slightly worsens OR-Tools results.
+- Leftovers (git-ignored now): `ruralload_data_pack.zip`, empty `ruralload_data_pack/`, `data/ruralload_data_pack*.zip`, `data/pack_v1/` (tracked) – ask before deleting.

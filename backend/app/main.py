@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 from optimizer import baselines, driver, pdptw
 from optimizer.core import build_instance
 from optimizer.pricing import cost_shares, return_loads_solo_cost, trip_money
+from optimizer.unpool import unpool
 
 from .geo import plan_geojson
 from .orders import order_summary
@@ -446,6 +447,8 @@ def _run(day, method, time_limit, fixed_by_id=None, without_return_loads=False):
             fixed = {k: vidx[fixed_by_id[s["id"]]] for k, s in enumerate(inst.shipments)
                      if s["id"] in fixed_by_id and fixed_by_id[s["id"]] in vidx}
         routes, unserved, metrics = pdptw.solve(inst, time_limit_s=time_limit, fixed=fixed)
+        # split shared trips that cost more than their shippers' solos (accepted trips stay)
+        routes, unserved, metrics, _ = unpool(inst, routes, unserved, locked=set(fixed.values()) if fixed else ())
     elif method == "fcfs":
         routes, unserved, metrics = baselines.fcfs(inst)
     else:

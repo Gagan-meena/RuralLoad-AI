@@ -92,7 +92,8 @@ Full spec and a ready prompt per ticket: `SCOPE_V2.md` §12. Cut order if behind
 
 ## Next session (order agreed 16 Dec, final)
 
-1. [ ] Unpool trips that cost more than their shippers' solo trips added up (eval: 15 / 32 all-capped trips over 15 days, traffic off / demo)
+1. [x] Unpool trips that cost more than their shippers' solo trips added up (eval: 15 / 32 all-capped trips over 15 days, traffic off / demo) – done 16 Dec (N1, `optimizer/unpool.py`); split 1 of 45 such trips in 30 day-runs: the free vehicles are dearer than the busy cheapest ones
+   - [ ] N1b (proposed, not agreed): re-solve with costly pairs kept apart (`VehicleVar(p_a) != VehicleVar(p_b)`) so the solver can move the busy cheap vehicles
 2. [ ] Hindi voice bot (agent tools already return order + lots + price)
 3. [ ] Start ride (live D3: used capacity from what is on board) + 15-min cancel window
 4. [ ] My trips (shipper and driver) + rating after delivery, ratings both ways

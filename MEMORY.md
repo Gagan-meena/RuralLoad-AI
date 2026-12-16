@@ -21,6 +21,7 @@ Running memory for the project. Newest entries at the top of each section. Last 
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 16 Dec 2026 | Unpool (N1): after OR-Tools, split a 2+-shipper trip that costs more than Σ its shippers' cheapest-vehicle solos onto the cheapest compatible on-time free vehicles; keep it if any shipper has no free vehicle **or the free solos would not cost less than the trip** (added – otherwise a split raises cost and subsidy). Accepted trips never split. Pricing rules unchanged | Step N1; subsidy goes down only if the split is cheaper |
 | 16 Dec 2026 | **Build target is 17:00 today** (16 Dec) | User's timetable (step 2a-4); PLAN.md, which says 23:00, is not in the repo |
 | 16 Dec 2026 | `solo_cheapest_price` is the only solo price (cap, saving, breakdown, eval). Since 2a-4 it is the cheapest compatible vehicle that meets the time window with the same planned times as OR-Tools (cheapest compatible if none can – so the cap always exists); `solo_nearest` is an eval reference only | Fix 1 + 2a-4: same yardstick everywhere, fair comparison |
 | 16 Dec 2026 | Multi-drop: per-drop quantity; equal split only when none is given (`split_mode` equal_default); quantities that don't add up → 400 | Fix 2 |
@@ -97,6 +98,17 @@ Demo: the 8 loads fail for every method because a 07:00 vehicle plans with ×1.5
 
 0 shippers above solo in all 30 day-runs. All-capped trips (pooled trip costs more than its shippers' solos together – the solver minimises fleet cost, not each trip) and the negative demo days are open issues, not fixed.
 
+**Step N1 eval (16 Dec, session 5), same setup (6 runs in parallel, 4 cores). Before = plan as solved, after = with unpool, same solve:**
+
+| TRAFFIC_MODE | | Saving vs cheapest solo (median) | Unserved / late | Daily net platform money | platform_subsidy_rs Σ | All-capped trips/day | Trips split |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| off | before | 12–24 % (20 %) | 1 / 0 | ₹596–4,257 (Σ ₹38,107) | ₹17,528 | 0–2 (Σ 15) | – |
+| off | after | 12–24 % (20 %) | 1 / 0 | ₹596–4,257 (Σ ₹38,529) | ₹17,528 | 0–2 (Σ 15) | 1 |
+| demo | before | 9–23 % (18 %) | 10 / 6 | −₹2,919–3,998 (Σ ₹20,687) | ₹34,936 | 1–5 (Σ 34) | – |
+| demo | after | same | same | same | same | same | 0 |
+
+The one split (off, seed 42, 5 Dec) saved ₹422 of trip cost, came out of the fees that went to the driver (net +₹422, subsidy unchanged), ₹/qtl 106.02 → 105.56, vehicles 17 → 19. Before-rows differ from step W (demo worst day −₹2,919 vs −₹7,958, late 6 vs 5, all-capped 34 vs 32): OR-Tools run-to-run noise (wall-clock limit), not this change. 0 shippers above solo.
+
 ## Results on data pack v2.1 (V1, 16 Dec; synthetic bookings on real PMGSY places, straight-line distances, 1–3 Dec, 10 s limit)
 
 Costs = diesel ÷ kmpl + wear + driver ₹120/h (settings.json). All 41–45 requests/day served by every method (0 unserved), incl. 5 multi-drop and 1–3 livestock loads per day.
@@ -148,6 +160,7 @@ Seasonal (harvest-peak) crops gain from the model; year-round vegetables don't.
 - Re-plan gives all trips new ids; dashboard Plan day resets accepted trips to proposed.
 - API state is in memory; any restart (incl. `--reload`) loses plans.
 - Repo under git since 16 Dec 2026 (`main`, first commit `2f29e71`, by the user).
+- All-capped trips remain after N1: unpool on free vehicles splits almost nothing (1 of 45) because the cheapest vehicles for those shippers are busy on other trips and the free ones (mostly tractor-trolleys) cost more. Proposed N1b: re-solve with costly pairs kept apart.
 
 ## Open questions
 
@@ -165,6 +178,8 @@ Seasonal (harvest-peak) crops gain from the model; year-round vegetables don't.
 
 ## Log
 
+- 16 Dec 2026 – Step N1 (unpool, session 5): `optimizer/unpool.py` runs after OR-Tools in the API (`_run`, accepted trips locked) and in `eval/compare.py` (CSV rows `ortools_pooled` = before, `ortools` = after, from the same solve; new money columns). A trip with 2+ shippers whose cost > Σ their cheapest-vehicle solos is split onto the cheapest compatible on-time free vehicles (trip's own vehicle counts as free), kept if a shipper has no free vehicle or the free solos would not cost less. Eval 5 days × 3 seeds × off/demo: 45 trips over their solos, **1 split** (seed 42, 5 Dec, off: veh005, 3 shippers, ₹8,937 → ₹8,515), 44 kept (free vehicles dearer – the cheapest ones are busy). 54 tests pass (4 new in `test_unpool.py`).
+- 16 Dec 2026 – End of session 4: HANDOFF.md rewritten for a new chat (§0 user rules: never commit, test count first, open screenshots yourself; state, results, open issues). Commits by the user: 2f29e71, fd8ef97; fbd671f was made by the assistant before the no-commit rule. This update is uncommitted.
 - 16 Dec 2026 – Step W (wrap-up): 50 tests pass, tsc + lint clean. Eval 5 days × 3 seeds × traffic off/demo (`eval/compare.py --results`, new all-capped + net platform money lines) – table above; pitch numbers updated in DEMO.md. DEMO.md "Not done yet" list + restart note. Next-session order in TASKS.md / HANDOFF.md: voice bot → My trips + rating → reject re-match + quota → livestock click-through → farm work + driving hours → Chomu demo scenario. The user ran `git init` and committed it as `2f29e71`.
 - 16 Dec 2026 – Step 3b: D1 accept-all (one offer → one trip; next search counts accepted loads' space/time; adding loads replaces the trip); booking page `/book` (`BookingView.tsx`: seeded farmer/FPO/merchant/input dealer, pickup search or map tap, produce/goods/livestock with crops and animals from settings, one drop or up to 3 mandis with qty per drop + client-side sum check, ready/deadline, Get price → quote → map + "कीमत कैसे बनी" breakdown card (qty, direct km, per-drop km, fuel, driver time, wear = base, platform fee %, price, solo, saving, min-fare/cap notes) → Confirm / Cancel; FPO > 30 qtl shows lots under one order with one price). Backend: /orders/{id}/quote, /confirm, /cancel; driver route-loads `accepted` + offers merge. Driver screen opens on veh022 (3 loads on 1 Dec). 50 tests pass; tsc + lint clean; Playwright click-through without console errors (after a list-key fix). Pack has at most 1 load/day on the cc099 → Muhana corridor.
 - 16 Dec 2026 – Step 3a (driver screen): `/driver` page (`DriverView.tsx`, `DriverMap.tsx`), tabs D1 कहीं जा रहे हैं / D2 लोड खोजें / D3 जगह खाली है, Hindi first + English toggle, seeded driver picker, destination by search or map tap, departure time, used capacity (D3), load cards (route, qty, detour / distance, आप कमाएँगे = base, shipper pays, ₹/km, shipper rating, big Accept / Reject), map with loaded legs solid and empty legs dashed, pickup/drop markers. Backend: `POST /driver/offers`, `POST /loads/{id}/reject`, shipper rating on load cards, driver trips in `_find_trip` / `_open_ids` / `_active_ids`. 48 tests pass; tsc + lint clean; Playwright click-through (D1 → EN → D2 → reject → D3 → accept) with no console errors. Open: 22 all-capped trips (each costs more than its shippers' solos together) – check in the final eval step.
