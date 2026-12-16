@@ -21,6 +21,8 @@ import {
 } from "@/lib/api";
 import { leftLabel, useSecondsLeft } from "@/lib/countdown";
 import SpeedSwitch from "./SpeedSwitch";
+import SpeakButton from "./SpeakButton";
+import { driverLoadText } from "@/lib/speech";
 
 const DriverMap = dynamic(() => import("./DriverMap"), {
   ssr: false,
@@ -50,6 +52,7 @@ const T: Record<string, [string, string]> = {
   of: ["में से", "of"],
   noMore: ["अभी बचे रास्ते पर कोई लोड नहीं", "No load fits the rest of the route right now"],
   addLoad: ["इस ट्रिप में जोड़ें", "Add to this trip"],
+  adding: ["जोड़ रहे हैं…", "Adding…"],
   extraKm: ["अतिरिक्त दूरी", "Extra distance"],
   notStarted: ["यात्रा शुरू नहीं हुई", "Ride not started"],
   added: ["लोड ट्रिप में जुड़ गया – पहले वाले पड़ाव और दाम वही", "Load added – earlier stops and prices unchanged"],
@@ -484,6 +487,8 @@ export default function DriverView() {
                     what={`${l.quantity_qtl} qtl ${l.commodity}${l.load_type === "livestock" ? " (livestock)" : ""}`}
                     distLabel={t("detour")} dist={km(l.detour_km)} earn={l.base_rs} price={l.price_rs}
                     rating={stars(l.shipper_rating_avg, l.shipper_rating_count)}
+                    speech={driverLoadText({ qtl: l.quantity_qtl, commodity: l.commodity, from: name(l.pickup_id),
+                      to: l.destinations.map(name), deadlineMin: l.deadline_min, earnRs: l.base_rs })}
                     onAccept={() => accept([l.shipment_id])} onReject={() => reject(l.shipment_id)} />
                 ))}
               </ul>
@@ -514,6 +519,8 @@ export default function DriverView() {
                       distLabel={t("deadline")} dist={fmtTime(q.deadline_min)} earn={q.earnings_rs} price={q.price_rs}
                       extra={q.fits ? `${t("away")}: ${km(q.pickup_km ?? 0)}` : `⚠ ${t("noFit")}`}
                       note={t("village")}
+                      speech={driverLoadText({ qtl: q.quantity_qtl, commodity: q.commodity, heads: q.load_type === "livestock" ? q.heads : null,
+                        from: name(q.pickup.id), to: q.destinations.map((d) => name(d.id)), deadlineMin: q.deadline_min, earnRs: q.earnings_rs })}
                       onAccept={() => accept([q.shipment_id])} onReject={() => reject(q.shipment_id)} />
                   </ul>
                 )}
@@ -536,6 +543,8 @@ export default function DriverView() {
                     distLabel={t("away")} dist={km(l.pickup_km)} earn={l.earnings_rs} price={l.price_rs}
                     extra={`${l.earnings_per_km_rs ?? "–"} ${t("perKm")} · ${km(l.trip_km)}`}
                     rating={stars(l.shipper_rating_avg, l.shipper_rating_count)}
+                    speech={driverLoadText({ qtl: l.quantity_qtl, commodity: l.commodity, heads: l.load_type === "livestock" ? l.heads : null,
+                      from: name(l.pickup_id), to: l.destinations.map(name), deadlineMin: l.deadline_min, earnRs: l.earnings_rs })}
                     onAccept={() => accept([l.shipment_id])} onReject={() => reject(l.shipment_id)} />
                 ))}
               </ul>
@@ -641,9 +650,11 @@ function MyTripPanel({ t, trip, pos, name, busy, onAct, onAdded }: {
                 <span><span className="metric-label">{t("earn")}</span> <b className="offer-rs">{rs(x.earnings_rs)}</b></span>
                 <span className="small">{t("extraKm")}: {x.extra_km} km · +{x.extra_min} min</span>
               </div>
-              <button className="big accept" disabled={adding !== null} onClick={() => add(x.shipment_id)}>
-                {adding === x.shipment_id ? "…" : `✓ ${t("addLoad")}`}
+              <button className="big accept" disabled={adding !== null} aria-busy={adding === x.shipment_id} onClick={() => add(x.shipment_id)}>
+                {adding === x.shipment_id ? <><span className="spinner" aria-hidden />{t("adding")}</> : `✓ ${t("addLoad")}`}
               </button>
+              <SpeakButton text={driverLoadText({ qtl: x.quantity_qtl, commodity: x.commodity, from: name(x.pickup_id),
+                to: x.destinations.map(name), deadlineMin: x.deadline_min, earnRs: x.earnings_rs })} />
             </div>
           ))}
         </section>
@@ -654,7 +665,7 @@ function MyTripPanel({ t, trip, pos, name, busy, onAct, onAdded }: {
 
 function LoadCard(p: {
   t: (k: string) => string; route: string; what: string; distLabel: string; dist: string; earn: number | null;
-  price: number | null; rating?: string; extra?: string; note?: string; busy: boolean; disabled: boolean; selected?: boolean; done?: boolean;
+  price: number | null; rating?: string; extra?: string; note?: string; speech?: string; busy: boolean; disabled: boolean; selected?: boolean; done?: boolean;
   onSelect?: () => void; onAccept: () => void; onReject: () => void;
 }) {
   return (
@@ -686,6 +697,7 @@ function LoadCard(p: {
         </button>
       </div>
       )}
+      {p.speech && <SpeakButton text={p.speech} />}
     </li>
   );
 }

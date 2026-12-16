@@ -5,7 +5,7 @@
 // -> "ड्राइवर ढूँढ रहे हैं…" (pulsing pickup, drivers asked, free Cancel; GET /orders/{id}/status every 3 s)
 // -> "ड्राइवर मिल गया" with the driver's name, vehicle, rating and phone (shown only to this shipper).
 import dynamic from "next/dynamic";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import TopBar from "./TopBar";
 import type { DriverLeg, DriverMark } from "./DriverMap";
 import {
@@ -16,6 +16,8 @@ import {
 } from "@/lib/api";
 import { leftLabel, useSecondsLeft } from "@/lib/countdown";
 import SpeedSwitch from "./SpeedSwitch";
+import SpeakButton from "./SpeakButton";
+import { driverFoundText, NO_VOICE, priceText, speak, whereText } from "@/lib/speech";
 
 const BookMap = dynamic(() => import("./DriverMap"), {
   ssr: false,
@@ -67,6 +69,9 @@ export default function BookingView() {
   const cancelLeft = useSecondsLeft(cancelBy);
   const [pos, setPos] = useState<TripPosition | null>(null);   // demo tracking (no GPS)
   const [showWhere, setShowWhere] = useState(false);
+  const [whereNoVoice, setWhereNoVoice] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(true);   // "अपने-आप बोलें": read "driver found" once when it happens
+  const spokenFor = useRef<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -187,6 +192,35 @@ export default function BookingView() {
       setBusy(null);
     }
   };
+
+  // ----- read aloud: "driver found" (once, automatically) -----
+  const d0 = status?.drivers?.[0];
+  const foundText = d0 ? driverFoundText({
+    name: d0.name, vehicleType: d0.vehicle_type, capacityQtl: d0.capacity_qtl, rating: d0.rating_avg, phone: d0.phone,
+    etaMin: pos?.pickup?.eta_min, started: pos?.status === "started",
+  }) : "";
+  useEffect(() => {
+    // wait for the position too, so the spoken text has the ETA; once per order
+    if (!autoSpeak || status?.status !== "driver_found" || !pos || !foundText) return;
+    if (spokenFor.current === status.order_id) return;
+    spokenFor.current = status.order_id;
+    speak(foundText).catch(() => undefined);   // no Hindi voice: the card is on screen anyway
+  }, [autoSpeak, status?.status, status?.order_id, pos, foundText]);
+  const whereSpeech = (p: TripPosition) => whereText({
+    phase: p.phase, pickupKm: p.pickup?.km, pickupEta: p.pickup?.eta_min, dropKm: p.drop?.km, dropEta: p.drop?.eta_min,
+    dropName: p.drop ? name(p.drop.location_id) : undefined, stopsBefore: p.stops_before,
+  });
+  const pressWhere = async () => {
+    const open = !showWhere;
+    setShowWhere(open);
+    if (open && pos) setWhereNoVoice((await speak(whereSpeech(pos))) !== "ok");
+  };
+  const autoToggle = (
+    <label className="auto-speak">
+      <input type="checkbox" checked={autoSpeak} onChange={(e) => setAutoSpeak(e.target.checked)} />
+      🔊 अपने-आप बोलें · Speak automatically
+    </label>
+  );
 
   // ----- map: matched trip(s); this order's pickup / drops marked -----
   const { legs, marks } = useMemo(() => {
@@ -336,6 +370,11 @@ export default function BookingView() {
                   </ul>
                 )}
                 {o.lots_planned < o.lots.length && <p className="error-text small">No vehicle for every lot yet (time window). Try a later deadline.</p>}
+                {o.lots_planned > 0 && (
+                  <SpeakButton text={priceText({ loadType: o.load_type, commodity: o.commodity, qtl: o.quantity_qtl,
+                    from: name(o.pickup_id), to: o.destinations.map(name), priceRs: o.price_rs,
+                    soloRs: o.solo_price_rs, savingRs: o.saving_vs_solo_rs })} />
+                )}
               </div>
 
               {!quote.confirmed && Object.entries(quote.breakdown).map(([sid, b]) => <Breakdown key={sid} sid={sid} b={b} name={name} lots={o.lots.length} />)}
@@ -356,12 +395,14 @@ export default function BookingView() {
                         {d.phone && <a className="big accept call" href={`tel:${d.phone}`}>📞 {d.phone}</a>}
                       </div>
                     ))}
+                    {foundText && <SpeakButton text={foundText} />}
+                    {autoToggle}
                     {pos && (
-                      <button className="big accept where-btn" onClick={() => setShowWhere((x) => !x)}>
+                      <button className="big accept where-btn" onClick={pressWhere}>
                         📍 मेरी गाड़ी कहाँ है? · Where is my vehicle?
                       </button>
                     )}
-                    {pos && showWhere && <WhereCard pos={pos} name={name} />}
+                    {pos && showWhere && <WhereCard pos={pos} name={name} speech={whereSpeech(pos)} noVoice={whereNoVoice} />}
                     {status.can_cancel && cancelLeft != null && cancelLeft > 0 && (
                       <button className="big plain cancel-window" onClick={cancel} disabled={busy !== null}>
                         {busy === "cancel" ? "…" : `रद्द करें (${leftLabel(cancelLeft)}) · Cancel`}
@@ -381,6 +422,7 @@ export default function BookingView() {
                     </p>
                     {status && status.lots > 1 && <p className="muted small">{status.lots_with_driver} / {status.lots} lots have a driver</p>}
                     <p className="muted small">हर 3 सेकंड में जाँच · Checking every 3 s · {o.order_id}</p>
+                    {autoToggle}
                     <button className="big plain" onClick={cancel} disabled={busy !== null}>
                       {busy === "cancel" ? "…" : "रद्द करें (मुफ़्त) · Cancel (free before a driver accepts)"}
                     </button>
@@ -408,7 +450,7 @@ export default function BookingView() {
 }
 
 /** "Where is my vehicle?" – simulated position (demo tracking, no GPS); minutes are demo minutes. */
-function WhereCard({ pos, name }: { pos: TripPosition; name: (id: string) => string }) {
+function WhereCard({ pos, name, speech, noVoice }: { pos: TripPosition; name: (id: string) => string; speech: string; noVoice: boolean }) {
   let text: string;
   if (pos.phase === "not_started") text = "ड्राइवर ने अभी यात्रा शुरू नहीं की · The driver has not started the ride yet";
   else if (pos.phase === "to_pickup" && pos.pickup)
@@ -424,6 +466,8 @@ function WhereCard({ pos, name }: { pos: TripPosition; name: (id: string) => str
         <p className="stops-before">आपसे पहले {before} पड़ाव · {before} stop{before > 1 ? "s" : ""} before yours</p>
       )}
       <p className="small"><span className="track-label">{pos.label} · ×{pos.demo_speedup}</span></p>
+      {noVoice && <p className="speak-fallback"><b>{NO_VOICE}</b> · Hindi voice not available</p>}
+      <SpeakButton text={speech} />
     </div>
   );
 }

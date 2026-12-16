@@ -1,4 +1,4 @@
-# HANDOFF – RuralLoad AI (updated 16 Dec 2026, end of session 5 – steps N1, N2, N3a, N3b, N3c done)
+# HANDOFF – RuralLoad AI (updated 16 Dec 2026, session 6 – step N4a done; N1–N3c committed by the user)
 
 Read this first in a new chat, then **`TASKS.md`** (next-session order at the bottom), **`MEMORY.md`**
 (decisions table + log + results), **`DEMO.md`** (pitch numbers, what is not done) and **`SCOPE_V2.md`**.
@@ -49,13 +49,17 @@ Everything else is in `PRD.md`, `ARCHITECTURE.md`, `RULES.md`, `DESIGN.md`, `SEC
   `POST /trips/{id}/add-load` (new load joins the started trip after its next stop; agreed stops/prices unchanged);
   re-plan leaves started/delivered trips out of the solve; speed switch ×10/×30/×60 (`POST /trips/{id}/speed`);
   "आपसे पहले N पड़ाव"; truck "यात्रा शुरू नहीं हुई" before start; banner ack (`POST /notices/{id}/ack`).
-  The user still has to commit N3c – the message is at the end of the session-5 chat; if lost, write one from the
-  MEMORY.md log line.
+  Committed by the user as `7e9213a`.
+- **Step N4a done (session 6, uncommitted)** – 🔊 read aloud in Hindi: `frontend/lib/speech.ts` (browser speechSynthesis,
+  hi-IN, rate 0.9; all spoken texts in one place), `components/SpeakButton.tsx`; on driver cards (map, D1/D2/D3, live D3),
+  farmer price card, "ड्राइवर मिल गया" (auto-speaks once, toggle "अपने-आप बोलें") and "📍 मेरी गाड़ी कहाँ है?"; spinner
+  "जोड़ रहे हैं…" on live D3 add; D1/D3 loads carry `deadline_min`. Chrome here uses "Google हिन्दी" (network voice).
+  **pytest-xdist not installed** (PyPI unreachable on 16 Dec) – run `uv add --dev pytest-xdist` when online, then `uv run pytest -q -n auto`.
 - **Next-session order** (TASKS.md bottom): ~~unpool~~ → ~~N2~~ → ~~N3a/b/c (ride states, tracking, live D3)~~ →
-  Hindi voice bot → My trips + rating → reject re-match + quota → livestock click-through → farm work + driving
+  Hindi voice bot (N4a read-aloud done; voice input not) → My trips + rating → reject re-match + quota → livestock click-through → farm work + driving
   hours → Chomu demo scenario. Then the rest of V4–V9. The user usually pastes the next step (PM assistant).
 - **Not done yet** list is at the top of `DEMO.md`.
-- Tests: `uv run pytest -q` → **73 passed** (~8 min). Quick: `uv run pytest -q -m "not slow"` → 28 passed (~2 s). Frontend `npx tsc --noEmit` + `npm run lint` clean.
+- Tests: `uv run pytest -q` → **73 passed** (~8 min, serial; xdist not installed yet). Quick: `uv run pytest -q -m "not slow"` → 28 passed (~2 s). Frontend `npx tsc --noEmit` + `npm run lint` clean.
 - **Git:** branch `main`; latest user commits `212b75d` N1, `60dc140` N2, `759023b` N3a, `db2e122` N3b. Older:
   `2f29e71`, `fd8ef97` (user), `fbd671f` (assistant – made before the no-commit rule).
   No remote yet; push with `gh repo create ruralload-ai --private --source=. --remote=origin --push`.
@@ -141,6 +145,13 @@ onion / potato / tomato: moving average wins (0.43 / 0.38 / 0.36).
 - Deferred: PostGIS (T30), OSRM road distances (T31), auth (T32), Li & Lim benchmark (T44), field work (T60–T64).
 
 ## 8. Gotchas
+
+- **Two `next dev` servers in `frontend/` share `.next`:** when the user's :3000 rebuilds, a second server on :3001 serves a
+  bundle with `localhost:8000` baked in (NEXT_PUBLIC_API_URL is inlined) – a click-test then writes into the user's backend.
+  Click-test from a copy: `rsync -a --exclude node_modules --exclude .next frontend/ $SCRATCH/fe/`, symlink `node_modules`,
+  `.env.local` = `NEXT_PUBLIC_API_URL=http://localhost:8001`, `npx next dev -p 3001` there.
+- Speech (N4a): Chrome needs a user click before `speechSynthesis.speak` works; the auto "driver found" speech relies on the
+  earlier Confirm click. "Google हिन्दी" is a network voice (needs internet at the demo).
 
 - **Race fixed (N3a):** plan-changing endpoints share one lock (`PLAN_LOCK`); a request waits while a re-plan (~10 s) runs.
 - Re-plan leaves started / delivered trips out of the solve (N3c); live D3 adds loads only after the stop the truck is heading to (`optimizer/live.py`).

@@ -6,7 +6,7 @@
 
 - My trips + rating screen, and ratings both ways (shipper ↔ driver) – ratings shown are demo data only
 - Re-match after a driver rejects a booked load; farmer quota (anti-cheat) not enforced in booking
-- Hindi voice bot; farm work booking; driving-hours limit
+- Hindi voice bot: cards are read aloud (🔊, browser voice, needs a Hindi voice such as Chrome's "Google हिन्दी" and internet); no voice input / voice booking yet. Farm work booking; driving-hours limit
 - Livestock booking: works in the API and tests, not clicked through in the browser
 - Extra ML models (demand forecast, ETA, price) – roadmap only
 - Straight lines between stops, not roads (no OSRM in the demo)

@@ -55,6 +55,9 @@ def test_d1_takes_loads_on_the_way_and_rejects_a_far_one():
     taken = {l["shipment_id"] for l in d1["loads"]}
     assert len(taken) >= 2 and set(ON_IDS) <= taken
     assert all(l["detour_km"] <= d1["max_detour_km"] for l in d1["loads"])
+    # N4a: the 🔊 card reads the deadline
+    assert all(isinstance(l["deadline_min"], int) for l in d1["loads"])
+    assert all(l["deadline_min"] == 1200 for l in d1["loads"] if l["shipment_id"] in ON_IDS)
     why = {e["shipment_id"]: e["reason"] for e in d1["excluded"]}
     assert why[OFF_ID].startswith("detour") and OFF_ID not in taken
     # route: starts at A, ends at B (not home), ETAs rise, earnings = sum of prices

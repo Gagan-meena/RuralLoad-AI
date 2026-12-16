@@ -240,3 +240,13 @@ button.link { background: none; border: 0; color: var(--green-2); font-weight: 6
 .more-load { border-left: 4px solid var(--green); padding: .6rem .7rem; margin-bottom: .5rem; }
 .more-row { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; margin: .3rem 0; flex-wrap: wrap; }
 .stops-before { margin: .3rem 0 0; font-weight: 600; color: #7a5300; }
+
+/* N4a: 🔊 read aloud (same big button everywhere) */
+.speak { margin-top: 10px; }
+.big.speak-btn { width: 100%; background: #fff; color: var(--green-2); border: 2px solid var(--green-2); }
+.speak-fallback { margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--tint); font-size: 14px; line-height: 1.5; }
+.auto-speak { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 15px; cursor: pointer; }
+.auto-speak input { width: 20px; height: 20px; }
+.spinner { display: inline-block; width: 16px; height: 16px; margin-right: 8px; vertical-align: -2px;
+  border: 3px solid rgba(255,255,255,.45); border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

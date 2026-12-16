@@ -353,6 +353,7 @@ export interface RouteLoad {
   quantity_qtl: number;
   pickup_id: string;
   destinations: string[];
+  deadline_min?: number;
   detour_km: number;
   accepted?: boolean; // already on the driver's accepted trip (agreed price)
   base_rs: number; // the driver earns this
@@ -589,6 +590,8 @@ export interface MoreLoad {
   quantity_qtl: number;
   pickup_id: string;
   destinations: string[];
+  ready_min?: number;
+  deadline_min?: number;
   extra_km: number;
   extra_min: number;
   extra_cost_rs: number;
