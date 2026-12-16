@@ -90,11 +90,13 @@ Full spec and a ready prompt per ticket: `SCOPE_V2.md` §12. Cut order if behind
 - [ ] T63 Record 10–20 real Hindi voice requests for V6 testing.
 - [ ] T64 Download CEDA mandi prices (same API, price data type) for "best mandi to sell".
 
-## Next session (order agreed 16 Dec, step W)
+## Next session (order agreed 16 Dec, final)
 
-1. [ ] Hindi voice bot (agent tools already return order + lots + price)
-2. [ ] My trips (shipper and driver) + rating after delivery, ratings both ways
-3. [ ] Reject → re-match the load; farmer quota in booking
-4. [ ] Livestock booking click-through in the browser
-5. [ ] Farm work booking + driving-hours limit
-6. [ ] Chomu demo scenario (pack has ≤ 1 load/day on cc099 → Muhana; seed a corridor day)
+1. [ ] Unpool trips that cost more than their shippers' solo trips added up (eval: 15 / 32 all-capped trips over 15 days, traffic off / demo)
+2. [ ] Hindi voice bot (agent tools already return order + lots + price)
+3. [ ] Start ride (live D3: used capacity from what is on board) + 15-min cancel window
+4. [ ] My trips (shipper and driver) + rating after delivery, ratings both ways
+5. [ ] Reject → re-match the load; farmer quota in booking
+6. [ ] Livestock booking click-through in the browser
+7. [ ] Farm work booking + driving-hours limit
+8. [ ] Chomu demo scenario (pack has ≤ 1 load/day on cc099 → Muhana; seed a corridor day)
