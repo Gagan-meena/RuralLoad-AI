@@ -465,3 +465,50 @@ export interface SettingsLite {
   fpo_lot_max_qtl: { value: number };
 }
 export const getSettings = () => call<SettingsLite>("/settings");
+
+// ---------- N2: open requests map + order status ----------
+/** Public view of an open request: the load and the village only, never who booked it. */
+export interface OpenRequest {
+  shipment_id: string;
+  load_type: LoadType;
+  commodity: string;
+  quantity_qtl: number;
+  heads: number | null;
+  pickup: { id: string; name: string; lat: number; lon: number };
+  destinations: { id: string; name: string }[];
+  ready_min: number;
+  deadline_min: number;
+  fits: boolean; // this vehicle can carry it
+  earnings_rs: number | null; // the driver earns this (D2 price from the vehicle's home)
+  price_rs: number | null; // the shipper pays this
+  pickup_km?: number;
+}
+export const getOpenRequests = (day: string, vehicleId?: string, bbox?: string) => {
+  const q = new URLSearchParams({ day });
+  if (vehicleId) q.set("vehicle_id", vehicleId);
+  if (bbox) q.set("bbox", bbox);
+  return call<{ day: string; requests: OpenRequest[] }>(`/requests/open?${q}`);
+};
+export interface DriverInfo {
+  name: string;
+  phone: string | null;
+  vehicle_id: string;
+  vehicle_type: string;
+  capacity_qtl: number;
+  rating_avg: number | null;
+  trip_id: string;
+}
+export interface OrderStatus {
+  order_id: string;
+  status: "searching" | "driver_found" | "started" | "delivered";
+  confirmed: boolean;
+  lots: number;
+  lots_with_driver: number;
+  drivers_asked: number;
+  radius_km: number;
+  pickup_id: string;
+  drivers: DriverInfo[] | null; // only for the order's own shipper
+  driver_details_hidden: boolean;
+}
+export const getOrderStatus = (orderId: string, userId: string) =>
+  call<OrderStatus>(`/orders/${encodeURIComponent(orderId)}/status?user_id=${encodeURIComponent(userId)}`);

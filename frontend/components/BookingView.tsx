@@ -1,15 +1,17 @@
 "use client";
 // Shipper booking (farmer / FPO / merchant / input dealer): one drop or several mandis with a quantity
 // per drop, produce / goods / livestock. Get price -> POST /shipments + POST /orders/{id}/quote (planned
-// into the day) -> matched trip on the map + "कीमत कैसे बनी" breakdown -> Confirm (RULES rule 3).
+// into the day) -> matched trip on the map + "कीमत कैसे बनी" breakdown -> Confirm (RULES rule 3)
+// -> "ड्राइवर ढूँढ रहे हैं…" (pulsing pickup, drivers asked, free Cancel; GET /orders/{id}/status every 3 s)
+// -> "ड्राइवर मिल गया" with the driver's name, vehicle, rating and phone (shown only to this shipper).
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import TopBar from "./TopBar";
 import type { DriverLeg, DriverMark } from "./DriverMap";
 import {
-  cancelOrder, confirmOrder, createOrder, DEMO_LABEL, fmtTime, getLocations, getSettings, getShipments, getUsers,
-  getVehicles, km, quoteOrder, rs, shortName,
-  type LoadType, type Location, type OrderQuote, type PriceShare, type User, type Vehicle,
+  cancelOrder, confirmOrder, createOrder, DEMO_LABEL, fmtTime, getLocations, getOrderStatus, getSettings, getShipments,
+  getUsers, getVehicles, km, quoteOrder, rs, shortName,
+  type LoadType, type Location, type OrderQuote, type OrderStatus, type PriceShare, type User, type Vehicle,
 } from "@/lib/api";
 
 const BookMap = dynamic(() => import("./DriverMap"), {
@@ -24,6 +26,10 @@ const ROLE_NAME: Record<string, string> = {
 const TYPE_NAME: Record<LoadType, string> = { produce: "उपज · Produce", goods: "सामान · Goods", livestock: "पशु · Livestock" };
 const GOODS = ["fertilizer", "seed", "cattle_feed", "construction_material"];
 const MAX_DROPS = 3;
+const POLL_MS = 3000;
+const VEHICLE_NAME: Record<string, string> = {
+  tempo: "टेम्पो · Tempo", pickup: "पिकअप · Pickup", small_truck: "छोटा ट्रक · Small truck", tractor_trolley: "ट्रैक्टर-ट्रॉली · Tractor-trolley",
+};
 
 type Drop = { location_id: string; qty: string };
 const toMin = (hhmm: string) => {
@@ -53,6 +59,7 @@ export default function BookingView() {
   const [deadline, setDeadline] = useState("18:00");
 
   const [quote, setQuote] = useState<OrderQuote | null>(null);
+  const [status, setStatus] = useState<OrderStatus | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -131,12 +138,32 @@ export default function BookingView() {
       setBusy(null);
     }
   };
+  // after Confirm: ask for the order's status every 3 s until it is delivered (or the booking is left)
+  const watching = quote?.confirmed ? quote.order.order_id : null;
+  useEffect(() => {
+    if (!watching || !userId) return;
+    let stop = false;
+    const tick = async () => {
+      try {
+        const s = await getOrderStatus(watching, userId);
+        if (!stop) setStatus(s);
+        if (s.status === "delivered") stop = true;
+      } catch (e) {
+        if (!stop) setError((e as Error).message);
+      }
+    };
+    tick();
+    const id = setInterval(() => { if (!stop) tick(); }, POLL_MS);
+    return () => { stop = true; clearInterval(id); };
+  }, [watching, userId]);
+
   const cancel = async () => {
     if (!quote) return;
     setBusy("cancel");
     try {
       await cancelOrder(quote.order.order_id);
       setQuote(null);
+      setStatus(null);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -150,7 +177,8 @@ export default function BookingView() {
     const marks: DriverMark[] = [];
     const pt = (id: string): [number, number] => [byId[id]?.lat ?? 0, byId[id]?.lon ?? 0];
     const mine = new Set(quote?.order.lots.map((l) => l.shipment_id));
-    for (const t of quote?.trips ?? []) {
+    const searching = quote?.confirmed && status?.status !== "driver_found";
+    for (const t of searching ? [] : quote?.trips ?? []) {   // no route drawn while no driver has said yes
       const home = vehicles.find((v) => v.id === t.vehicle_id)?.home_id;
       if (!home) continue;
       const path = [home, ...t.stops.map((s) => s.location_id), home];
@@ -168,7 +196,10 @@ export default function BookingView() {
     if (!quote) drops.forEach((d) => d.location_id && marks.push({ at: pt(d.location_id), kind: "drop", label: `↓ ${name(d.location_id)}` }));
     return { legs, marks };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [quote, vehicles, byId, pickup, drops]);
+  }, [quote, status, vehicles, byId, pickup, drops]);
+
+  const searching = !!quote?.confirmed && status?.status !== "driver_found";
+  const pulse: [number, number] | null = searching && byId[pickup] ? [byId[pickup].lat, byId[pickup].lon] : null;
 
   const o = quote?.order;
   return (
@@ -177,7 +208,7 @@ export default function BookingView() {
       <div className="banner"><span>{DEMO_LABEL}: users, vehicles and other loads are synthetic. Places: Real (PMGSY). Prices from settings.json.</span></div>
       <div className="layout">
         <div className="map-wrap">
-          <BookMap locations={locations} legs={legs} marks={marks} onPick={quote ? undefined : (id) => {
+          <BookMap locations={locations} legs={legs} marks={marks} pulse={pulse} onPick={quote ? undefined : (id) => {
             if (byId[id]?.type === "mandi" || byId[id]?.type === "veterinary") setDrops((d) => [{ ...d[0], location_id: id }, ...d.slice(1)]);
             else setPickup(id);
           }} />
@@ -287,10 +318,36 @@ export default function BookingView() {
                 {o.lots_planned < o.lots.length && <p className="error-text small">No vehicle for every lot yet (time window). Try a later deadline.</p>}
               </div>
 
-              {Object.entries(quote.breakdown).map(([sid, b]) => <Breakdown key={sid} sid={sid} b={b} name={name} lots={o.lots.length} />)}
+              {!quote.confirmed && Object.entries(quote.breakdown).map(([sid, b]) => <Breakdown key={sid} sid={sid} b={b} name={name} lots={o.lots.length} />)}
 
               {quote.confirmed ? (
-                <p className="notice ok" role="status">✓ बुकिंग पक्की · Booking confirmed ({o.order_id}). The driver still has to accept the trip.</p>
+                status?.status === "driver_found" && status.drivers ? (
+                  <div className="card found-card" role="status">
+                    <div className="metric-label">✓ ड्राइवर मिल गया · Driver found</div>
+                    {status.drivers.map((d) => (
+                      <div key={d.vehicle_id}>
+                        <div className="driver-name">{d.name}</div>
+                        <div>{VEHICLE_NAME[d.vehicle_type] ?? d.vehicle_type} · {d.vehicle_id} · {d.capacity_qtl} qtl</div>
+                        <div>रेटिंग · Rating: {d.rating_avg ? `★ ${d.rating_avg.toFixed(1)}` : "–"}</div>
+                        {d.phone && <a className="big accept call" href={`tel:${d.phone}`}>📞 {d.phone}</a>}
+                      </div>
+                    ))}
+                    <p className="muted small">बुकिंग {o.order_id} · Pickup ETA on the map. Demo data: synthetic driver.</p>
+                  </div>
+                ) : (
+                  <div className="card search-card" role="status">
+                    <div className="driver-name">ड्राइवर ढूँढ रहे हैं… · Looking for a driver…</div>
+                    <p>
+                      पास के <b>{status?.drivers_asked ?? "…"}</b> ड्राइवरों को दिखाया गया ({status?.radius_km ?? 25} km) ·
+                      Shown to <b>{status?.drivers_asked ?? "…"}</b> nearby drivers
+                    </p>
+                    {status && status.lots > 1 && <p className="muted small">{status.lots_with_driver} / {status.lots} lots have a driver</p>}
+                    <p className="muted small">हर 3 सेकंड में जाँच · Checking every 3 s · {o.order_id}</p>
+                    <button className="big plain" onClick={cancel} disabled={busy !== null}>
+                      {busy === "cancel" ? "…" : "रद्द करें (मुफ़्त) · Cancel (free before a driver accepts)"}
+                    </button>
+                  </div>
+                )
               ) : (
                 <div className="decide">
                   <button className="big accept" onClick={confirm} disabled={busy !== null || o.lots_planned < o.lots.length}>
@@ -300,7 +357,7 @@ export default function BookingView() {
                 </div>
               )}
               {quote.confirmed && (
-                <button className="secondary" onClick={() => { setQuote(null); setDrops((d) => [{ location_id: d[0].location_id, qty: "" }]); }}>
+                <button className="secondary" onClick={() => { setQuote(null); setStatus(null); setDrops((d) => [{ location_id: d[0].location_id, qty: "" }]); }}>
                   + नई बुकिंग · New booking
                 </button>
               )}

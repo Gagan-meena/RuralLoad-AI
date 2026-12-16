@@ -51,4 +51,6 @@ If someone asks: "The planner refuses a load it can't deliver on time instead of
 
 - `/driver` opens on veh022 (Chauru → Muhana, 1 Dec, 07:00): 3 loads on the way → "सभी स्वीकार करें" → one trip, ₹1,479. The Chomu corridor (veh021, cc099 → Muhana) has only 1 load that day.
 - `/book`: farmer, onion 10 qtl, "Add a mandi" → 6 + 4 qtl (a wrong sum shows the error) → Get price → breakdown card → Confirm. FPO 45 qtl → 2 lots, one price.
+- After Confirm: "ड्राइवर ढूँढ रहे हैं…" with a pulsing pickup and "shown to N nearby drivers" (vehicles that fit, based within 25 km – nobody is notified, the load is on their map). Accept the trip on `/transporter` (or on the driver map) → within 3 s "ड्राइवर मिल गया" with name, vehicle, rating, phone. Don't quote / cancel another booking during those seconds (re-plan race, HANDOFF §8).
+- `/driver` → tab "नक्शे पर लोड": every open load in view as 🌾 / 📦 / 🐄 at its village; tap → card (village only, no farmer name or phone) → Accept / Reject.
 - Restart the backend before a demo run: accepts, rejects and bookings live in memory.

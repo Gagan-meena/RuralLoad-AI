@@ -92,5 +92,7 @@ Pickup, **one or many destinations** (S1), crop / goods / livestock (heads + ani
 | Transporter | `GET /plans/{day}`, `POST /trips/{id}/accept`, `POST /trips/{id}/reject`, `POST /vehicles/{id}/unavailable` |
 | Dashboard | `GET /locations`, `GET /vehicles`, `POST /plans/{day}`, `GET /compare/{day}` |
 | Voice | `POST /agent/message` → `backend/agent/tools.py` |
-| Driver D1/D3, D2 | `POST /driver/route-loads`, `GET /driver/nearby-loads` (to build, V2) |
+| Driver D1/D3, D2 | `POST /driver/route-loads`, `GET /driver/nearby-loads` |
+| Driver loads map (N2) | `GET /requests/open?day&bbox&vehicle_id` (public fields only), `POST /driver/offers` + `/trips/{id}/accept`, `POST /loads/{id}/reject` |
+| Farmer after Confirm (N2) | `GET /orders/{id}/status?user_id` every 3 s, `POST /orders/{id}/cancel` |
 | Ratings, flags | `POST /ratings`, `GET /admin/flags` (to build, V5) |

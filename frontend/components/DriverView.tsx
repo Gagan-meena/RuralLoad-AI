@@ -3,6 +3,7 @@
 //   D1 "कहीं जा रहे हैं"  going somewhere: loads on the way (POST /driver/route-loads)
 //   D2 "लोड खोजें"        find loads near me, best ₹/km first (GET /driver/nearby-loads)
 //   D3 "जगह खाली है"      already loaded, space left: like D1 with used capacity
+//   MAP "नक्शे पर लोड"    every open request on the map (GET /requests/open?bbox): village only, no names
 // Accept creates a proposed trip and accepts it through POST /trips/{id}/accept (RULES rule 2);
 // Reject hides the card and is logged, with no penalty. No login yet: pick a seeded driver.
 import dynamic from "next/dynamic";
@@ -10,9 +11,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import TopBar from "./TopBar";
 import type { DriverLeg, DriverMark } from "./DriverMap";
 import {
-  DEMO_LABEL, fmtTime, getLocations, getShipments, getUsers, getVehicles, km, nearbyLoads, offerAndAccept,
-  rejectLoad, routeLoads, rs, shortName,
-  type Location, type NearbyLoad, type RouteLoadsResult, type Stop, type User, type Vehicle,
+  DEMO_LABEL, fmtTime, getLocations, getOpenRequests, getShipments, getUsers, getVehicles, km, nearbyLoads,
+  offerAndAccept, rejectLoad, routeLoads, rs, shortName,
+  type Location, type NearbyLoad, type OpenRequest, type RouteLoadsResult, type Stop, type User, type Vehicle,
 } from "@/lib/api";
 
 const DriverMap = dynamic(() => import("./DriverMap"), {
@@ -20,13 +21,19 @@ const DriverMap = dynamic(() => import("./DriverMap"), {
   loading: () => <div className="map map-loading">Loading map…</div>,
 });
 
-type Tab = "D1" | "D2" | "D3";
+type Tab = "D1" | "D2" | "D3" | "MAP";
 type Lang = "hi" | "en";
 
 const T: Record<string, [string, string]> = {
   D1: ["कहीं जा रहे हैं", "Going somewhere"],
   D2: ["लोड खोजें", "Find loads"],
   D3: ["जगह खाली है", "I have space"],
+  MAP: ["नक्शे पर लोड", "Loads map"],
+  deadline: ["कब तक पहुँचाना है", "Deliver by"],
+  tapHint: ["नक्शे पर किसी लोड को टैप करें", "Tap a load on the map"],
+  open: ["खुले लोड इस नक्शे में", "open loads in view"],
+  noFit: ["आपकी गाड़ी में नहीं आएगा", "Doesn't fit your vehicle"],
+  village: ["सिर्फ़ गाँव दिखाया गया है – नाम और फ़ोन ट्रिप पक्की होने के बाद", "Village only – name and phone after the trip is confirmed"],
   driver: ["ड्राइवर", "Driver"],
   day: ["दिन", "Day"],
   from: ["कहाँ से", "From"],
@@ -93,6 +100,8 @@ export default function DriverView() {
   const [radius, setRadius] = useState(25);
   const [route, setRoute] = useState<RouteLoadsResult | null>(null);
   const [nearby, setNearby] = useState<NearbyLoad[] | null>(null);
+  const [requests, setRequests] = useState<OpenRequest[] | null>(null);
+  const [bbox, setBbox] = useState("");
   const [focus, setFocus] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -131,9 +140,13 @@ export default function DriverView() {
     if (!vehicle || !day) return;
     setBusy("search");
     setError(null);
-    setFocus(null);
+    if (tab !== "MAP") setFocus(null);   // on the map a pan / refit refetches: keep the tapped card
     try {
-      if (tab === "D2") {
+      if (tab === "MAP") {
+        setRoute(null);
+        setNearby(null);
+        setRequests((await getOpenRequests(day, vehicle.id, bbox || undefined)).requests);
+      } else if (tab === "D2") {
         setRoute(null);
         setNearby(await nearbyLoads(vehicle.id, day, radius));
       } else {
@@ -150,13 +163,18 @@ export default function DriverView() {
     } finally {
       setBusy(null);
     }
-  }, [vehicle, day, tab, radius, fromId, toId, depart, used]);
+  }, [vehicle, day, tab, radius, fromId, toId, depart, used, bbox]);
 
   useEffect(() => {
     if (vehicle && day && fromId && locations.length) search();
     // re-run when the driver, day or tab changes; form fields run on "Show loads"
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vehicle?.id, day, tab, fromId, locations.length]);
+  useEffect(() => {
+    if (tab === "MAP" && vehicle && day && bbox) search();
+    // the map was panned or zoomed: fetch the requests in view
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bbox]);
 
   /** One offer for all given loads -> ONE proposed trip -> accept. Loads already on the accepted trip ride along. */
   const accept = async (sids: string[]) => {
@@ -165,8 +183,10 @@ export default function DriverView() {
     setError(null);
     try {
       const n = nearby?.find((x) => x.shipment_id === sids[0]);
-      const body = n
-        ? { day, vehicle_id: vehicle.id, from_id: vehicle.home_id, to_id: n.destinations[n.destinations.length - 1],
+      const q = requests?.find((x) => x.shipment_id === sids[0]);
+      const lastDrop = n ? n.destinations[n.destinations.length - 1] : q?.destinations[q.destinations.length - 1].id;
+      const body = n || q
+        ? { day, vehicle_id: vehicle.id, from_id: vehicle.home_id, to_id: lastDrop ?? toId,
             depart_min: toMin(depart), shipment_ids: sids }
         : { day, vehicle_id: vehicle.id, from_id: fromId, to_id: toId, depart_min: toMin(depart),
             used_capacity_qtl: tab === "D3" ? used : 0, shipment_ids: sids };
@@ -188,6 +208,7 @@ export default function DriverView() {
       await rejectLoad(sid, vehicle.id);
       setRoute((r) => (r ? { ...r, loads: r.loads.filter((l) => l.shipment_id !== sid) } : r));
       setNearby((n) => (n ? n.filter((l) => l.shipment_id !== sid) : n));
+      setRequests((n) => (n ? n.filter((l) => l.shipment_id !== sid) : n));
       setNotice(t("rejected"));
     } catch (e) {
       setError((e as Error).message);
@@ -200,7 +221,19 @@ export default function DriverView() {
   const { legs, marks } = useMemo(() => {
     const legs: DriverLeg[] = [];
     const marks: DriverMark[] = [];
-    if (route && tab !== "D2") {
+    const q = tab === "MAP" ? requests?.find((x) => x.shipment_id === focus) : undefined;
+    if (q && vehicle) {   // the tapped request: from home (dashed) to the pickup, then loaded to the drop(s)
+      marks.push({ at: pt(vehicle.home_id), kind: "start", label: name(vehicle.home_id) });
+      let prev = q.pickup.id;
+      legs.push({ from: pt(vehicle.home_id), to: pt(prev), loaded: false });
+      for (const d of q.destinations) {
+        legs.push({ from: pt(prev), to: pt(d.id), loaded: true });
+        prev = d.id;
+      }
+      q.destinations.forEach((d) => marks.push({ at: pt(d.id), kind: "drop", label: `↓ ${name(d.id)}` }));
+    } else if (tab === "MAP") {
+      // nothing tapped yet: only the markers
+    } else if (route && tab !== "D2") {
       legs.push(...legsFor(route.polyline, route.stops));
       if (tab === "D3" && legs.length) legs.forEach((g) => (g.loaded = true)); // already carrying something
       marks.push({ at: pt(route.from_id), kind: "start", label: name(route.from_id) });
@@ -221,7 +254,7 @@ export default function DriverView() {
       }
     }
     return { legs, marks };
-  }, [route, nearby, focus, tab, vehicle, pt, name]);
+  }, [route, nearby, requests, focus, tab, vehicle, pt, name]);
 
   const stars = (avg?: number | null, n?: number) =>
     avg ? `★ ${avg.toFixed(1)} (${n ?? 0})` : t("noRating");
@@ -238,11 +271,16 @@ export default function DriverView() {
             locations={locations}
             legs={legs}
             marks={marks}
-            onPick={tab === "D2" ? undefined : (id) => setToId(id)}
+            onPick={tab === "D2" || tab === "MAP" ? undefined : (id) => setToId(id)}
+            requests={tab === "MAP" ? requests ?? [] : undefined}
+            selected={focus}
+            onRequest={(id) => setFocus(id)}
+            onBounds={tab === "MAP" ? setBbox : undefined}
           />
           <div className="legend">
             <span><i className="sw loaded" /> {lang === "hi" ? "माल के साथ" : "Loaded"}</span>
             <span><i className="sw empty" /> {lang === "hi" ? "खाली" : "Empty"}</span>
+            {tab === "MAP" && <span className="req-legend">🌾 {lang === "hi" ? "उपज" : "Produce"} · 📦 {lang === "hi" ? "सामान" : "Goods"} · 🐄 {lang === "hi" ? "पशु" : "Livestock"}</span>}
           </div>
         </div>
 
@@ -261,8 +299,8 @@ export default function DriverView() {
           </div>
 
           <div className="seg dv-tabs" role="tablist">
-            {(["D1", "D2", "D3"] as Tab[]).map((k) => (
-              <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>
+            {(["D1", "D2", "D3", "MAP"] as Tab[]).map((k) => (
+              <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); setFocus(null); }}>
                 {t(k)}
               </button>
             ))}
@@ -275,7 +313,7 @@ export default function DriverView() {
                 {days.map((d) => <option key={d} value={d}>{d}</option>)}
               </select>
             </label>
-            {tab === "D2" ? (
+            {tab === "MAP" ? null : tab === "D2" ? (
               <label className="field">
                 <span>{t("radius")}</span>
                 <input type="number" min={5} max={100} value={radius} onChange={(e) => setRadius(Number(e.target.value))} />
@@ -356,6 +394,26 @@ export default function DriverView() {
             </>
           )}
 
+          {requests && tab === "MAP" && (() => {
+            const q = requests.find((x) => x.shipment_id === focus);
+            return (
+              <>
+                <p className="muted small">{requests.length} {t("open")} · {t("tapHint")}</p>
+                {q && (
+                  <ul className="offers">
+                    <LoadCard t={t} busy={busy === q.shipment_id} disabled={busy !== null || !q.fits} selected
+                      route={`${name(q.pickup.id)} → ${q.destinations.map((d) => name(d.id)).join(" + ")}`}
+                      what={`${q.load_type === "livestock" && q.heads ? `${q.heads} ${q.commodity} (${q.quantity_qtl} qtl)` : `${q.quantity_qtl} qtl ${q.commodity}`}`}
+                      distLabel={t("deadline")} dist={fmtTime(q.deadline_min)} earn={q.earnings_rs} price={q.price_rs}
+                      extra={q.fits ? `${t("away")}: ${km(q.pickup_km ?? 0)}` : `⚠ ${t("noFit")}`}
+                      note={t("village")}
+                      onAccept={() => accept([q.shipment_id])} onReject={() => reject(q.shipment_id)} />
+                  </ul>
+                )}
+              </>
+            );
+          })()}
+
           {nearby && tab === "D2" && (
             <>
               {nearby.length === 0 && <p className="empty-state">{t("noneNear")}</p>}
@@ -383,8 +441,8 @@ export default function DriverView() {
 }
 
 function LoadCard(p: {
-  t: (k: string) => string; route: string; what: string; distLabel: string; dist: string; earn: number;
-  price: number; rating: string; extra?: string; busy: boolean; disabled: boolean; selected?: boolean; done?: boolean;
+  t: (k: string) => string; route: string; what: string; distLabel: string; dist: string; earn: number | null;
+  price: number | null; rating?: string; extra?: string; note?: string; busy: boolean; disabled: boolean; selected?: boolean; done?: boolean;
   onSelect?: () => void; onAccept: () => void; onReject: () => void;
 }) {
   return (
@@ -400,9 +458,10 @@ function LoadCard(p: {
           <div>{p.distLabel}: <b>{p.dist}</b></div>
           <div>{p.t("price")}: {rs(p.price)}</div>
           {p.extra && <div>{p.extra}</div>}
-          <div>{p.t("rating")}: {p.rating}</div>
+          {p.rating && <div>{p.t("rating")}: {p.rating}</div>}
         </div>
       </div>
+      {p.note && <p className="muted small">🔒 {p.note}</p>}
       {p.done ? (
         <p className="accepted-note">✓ {p.t("onTrip")}</p>
       ) : (

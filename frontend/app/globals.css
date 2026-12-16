@@ -195,3 +195,19 @@ button.link { background: none; border: 0; color: var(--green-2); font-weight: 6
 .bk-line.total { font-size: 16px; color: var(--green); border-bottom: 2px solid var(--green); }
 .bk-line.save { color: var(--green); font-weight: 600; }
 .link { background: none; border: 0; color: var(--green); cursor: pointer; font-size: 15px; }
+
+/* N2: open requests on the driver map (icon by load type) and the farmer's "looking for a driver" pulse */
+.req-pin { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 18px;
+  background: #fff; border: 3px solid var(--green, #1F4D3A); box-shadow: 0 1px 4px rgba(0,0,0,.35); cursor: pointer; }
+.req-pin.goods { border-color: #E3A72F; }
+.req-pin.livestock { border-color: #8a5a00; }
+.req-pin.nofit { opacity: .45; filter: grayscale(1); }
+.req-pin.sel { transform: scale(1.3); background: #EEF3EF; box-shadow: 0 0 0 4px rgba(227,167,47,.6); }
+.pulse-pin { position: relative; width: 24px; height: 24px; }
+.pulse-pin::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: #1F4D3A; border: 2px solid #fff; z-index: 1; }
+.pulse-pin i { position: absolute; inset: -14px; border-radius: 50%; background: rgba(31,77,58,.35); animation: pulse 1.6s ease-out infinite; }
+@keyframes pulse { 0% { transform: scale(.3); opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+.search-card { text-align: center; }
+.found-card .driver-name, .search-card .driver-name { font-size: 1.4rem; font-weight: 700; }
+.found-card a.call { display: block; text-align: center; text-decoration: none; margin-top: .6rem; }
+.req-legend .pin { display: inline-block; width: 18px; text-align: center; }

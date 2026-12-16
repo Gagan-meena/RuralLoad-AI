@@ -1,4 +1,4 @@
-# HANDOFF – RuralLoad AI (updated 16 Dec 2026, session 5 – step N1 done)
+# HANDOFF – RuralLoad AI (updated 16 Dec 2026, session 5 – steps N1, N2 done)
 
 Read this first in a new chat, then **`TASKS.md`** (next-session order at the bottom), **`MEMORY.md`**
 (decisions table + log + results), **`DEMO.md`** (pitch numbers, what is not done) and **`SCOPE_V2.md`**.
@@ -36,11 +36,13 @@ Everything else is in `PRD.md`, `ARCHITECTURE.md`, `RULES.md`, `DESIGN.md`, `SEC
 - **Step N1 (unpool) done in session 5** – `optimizer/unpool.py`, called after OR-Tools in `app/main.py::_run` and in
   `eval/compare.py` (before/after rows from one solve). It split only 1 of 45 over-solo trips in 30 day-runs (free
   vehicles are dearer than the busy cheapest ones); N1b (re-solve with costly pairs kept apart) is proposed, not agreed.
-- **Next-session order** (TASKS.md bottom): ~~unpool~~ (done) →
+- **Step N2 done in session 5** – request map tab on `/driver`, farmer searching → driver found on `/book`;
+  `GET /requests/open`, `GET /orders/{id}/status` (driver details only for the order's shipper, `user_id` = demo login).
+- **Next-session order** (TASKS.md bottom): ~~unpool~~ (done) → ~~N2~~ (done) →
   Hindi voice bot → start ride (live D3) + 15-min cancel window → My trips + rating → reject re-match + quota →
   livestock click-through → farm work + driving hours → Chomu demo scenario. Then the rest of V4–V9.
 - **Not done yet** list is at the top of `DEMO.md`.
-- Tests: `uv run pytest -q` → **54 passed** (~190 s). Frontend `npx tsc --noEmit` + `npm run lint` clean.
+- Tests: `uv run pytest -q` → **59 passed** (~220 s). Frontend `npx tsc --noEmit` + `npm run lint` clean.
 - **Git:** branch `main`, commits `2f29e71` (user, everything), `fd8ef97` (user, docs + untrack zips/eval csv),
   `fbd671f` (assistant – made before the no-commit rule; the user may `git reset --soft HEAD~1` and redo it).
   No remote yet; push with `gh repo create ruralload-ai --private --source=. --remote=origin --push`.
@@ -124,6 +126,11 @@ onion / potato / tomato: moving average wins (0.43 / 0.38 / 0.36).
 - Deferred: PostGIS (T30), OSRM road distances (T31), auth (T32), Li & Lim benchmark (T44), field work (T60–T64).
 
 ## 8. Gotchas
+
+- **Race:** a re-plan (quote / cancel / reject, ~10 s solve) saves over the plan it read at the start, so a trip
+  accepted during the solve is lost (seen in the N2 click-test while the user was booking in parallel). Fix: one lock
+  around plan-changing endpoints.
+- Backend since session 5 runs with `--reload` (started by the assistant at the user's request).
 
 - API state is in memory: a backend restart (incl. `--reload`) loses plans, bookings, accepts and rejects.
 - `POST /plans/{day}` re-plans from scratch (accepted trips back to proposed); `_replan` (quote, cancel, reject) keeps accepted trips.

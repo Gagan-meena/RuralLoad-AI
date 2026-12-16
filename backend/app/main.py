@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from optimizer import baselines, driver, pdptw
 from optimizer.core import build_instance
+from optimizer.distances import haversine_km
 from optimizer.pricing import cost_shares, return_loads_solo_cost, trip_money
 from optimizer.unpool import unpool
 
@@ -420,6 +421,121 @@ def driver_nearby_loads(vehicle_id: str, day: str, radius_km: float = 25, from_i
     if from_id and from_id not in {l["id"] for l in scenario()["locations"]}:
         raise HTTPException(400, "Unknown from_id")
     return _with_rating(driver.nearby_loads(scenario(), day, v["id"], radius_km, _open_ids(day, v["id"]), from_id))
+
+
+# ---------- open requests map + order status (N2) ----------
+def _bbox(bbox):
+    """'min_lon,min_lat,max_lon,max_lat' -> tuple, or None."""
+    if not bbox:
+        return None
+    try:
+        b = tuple(float(x) for x in bbox.split(","))
+    except ValueError:
+        b = ()
+    if len(b) != 4 or b[0] > b[2] or b[1] > b[3]:
+        raise HTTPException(400, "bbox must be min_lon,min_lat,max_lon,max_lat")
+    return b
+
+
+def _public_request(s, locs, extra=None):
+    """What anyone may see about an open request: the load and the village, never who booked it
+    (no shipper id, name or phone - SECURITY.md §2, §5)."""
+    p = locs[s["pickup_id"]]
+    return {"shipment_id": s["id"], "load_type": s["load_type"], "commodity": s["commodity"],
+            "quantity_qtl": s["quantity_qtl"], "heads": s["heads"] or None,
+            "pickup": {"id": p["id"], "name": p["name"], "lat": p["lat"], "lon": p["lon"]},
+            "destinations": [{"id": d, "name": locs[d]["name"]} for d in s["destinations"]],
+            "ready_min": s["ready_min"], "deadline_min": s["deadline_min"]} | (extra or {})
+
+
+@app.get("/requests/open")
+def open_requests(day: str, bbox: Optional[str] = None, vehicle_id: Optional[str] = None):
+    """Every open request of the day with its pickup inside `bbox` (min_lon,min_lat,max_lon,max_lat), for the
+    driver map. Public fields only: load, pickup village, destination(s), times - no shipper name or phone.
+    A user's booking shows only after Confirm. With `vehicle_id`: earnings_rs (what this driver earns) and
+    price_rs as in D2 (from the vehicle's home); loads the vehicle can't carry come with fits = false."""
+    box = _bbox(bbox)
+    sc = scenario()
+    locs = {l["id"]: l for l in sc["locations"]}
+    ships = {s["id"]: s for s in sc["shipments"]}
+    open_ids = [sid for sid in _open_ids(day, vehicle_id) if ships[sid]["origin"] == "pack" or ships[sid]["order_id"] in STATE["confirmed_orders"]]
+    if box:
+        inside = lambda l: box[0] <= l["lon"] <= box[2] and box[1] <= l["lat"] <= box[3]  # noqa: E731
+        open_ids = [sid for sid in open_ids if inside(locs[ships[sid]["pickup_id"]])]
+    priced = {}
+    if vehicle_id and open_ids:
+        _vehicle(vehicle_id)
+        priced = {x["shipment_id"]: x for x in driver.nearby_loads(sc, day, vehicle_id, 1e9, open_ids)}
+    out = []
+    for sid in open_ids:
+        x = priced.get(sid)
+        extra = {"fits": x is not None, "earnings_rs": x["earnings_rs"], "price_rs": x["price_rs"],
+                 "pickup_km": x["pickup_km"]} if x else {"fits": not vehicle_id, "earnings_rs": None, "price_rs": None}
+        out.append(_public_request(ships[sid], locs, extra))
+    return {"day": day, "bbox": box, "requests": out, "source_label": DEMO_LABEL}
+
+
+def _accepted_trip_for(day, sid):
+    plan = STATE["plans"].get(day)
+    for t in (plan["trips"] if plan else []):
+        if t["status"] == "accepted" and sid in t["shipment_ids"]:
+            return t
+    return next((t for t in STATE["driver_trips"] if t["day"] == day and t["status"] == "accepted"
+                 and sid in t["shipment_ids"]), None)
+
+
+def _drivers_asked(s):
+    """Drivers the request is shown to: vehicles that can carry it (weight, livestock space) based within
+    driver_modes.nearby_radius_km road km of the pickup, not off for the day or busy on a driver-mode trip."""
+    sc = scenario()
+    locs = {l["id"]: l for l in sc["locations"]}
+    radius = num(settings()["driver_modes"]["nearby_radius_km"])
+    road = sc["routing"]["road_factor"]
+    off = STATE["unavailable"].get(s["day"], set()) | _driver_taken(s["day"])[1]
+    p = locs[s["pickup_id"]]
+    n = 0
+    for v in sc["vehicles"]:
+        h = locs.get(v["home_id"])
+        if v["id"] in off or not h or s["quantity_qtl"] > v["capacity_qtl"] + 1e-9:
+            continue
+        if s["load_type"] == "livestock" and not (v["allows_livestock"] and s["livestock_units"] <= v["max_livestock_units"]):
+            continue
+        n += haversine_km((p["lat"], p["lon"]), (h["lat"], h["lon"])) * road <= radius
+    return n
+
+
+@app.get("/orders/{order_id}/status")
+def order_status(order_id: str, user_id: Optional[str] = None):
+    """searching | driver_found | started | delivered. driver_found when every lot is on an accepted trip.
+    Driver name, vehicle, rating and phone only for the order's own shipper (`user_id` = the demo login;
+    no auth yet - SECURITY.md). started / delivered come with the start-ride step (not built yet)."""
+    lots = _order_lots(order_id)
+    day = lots[0]["day"]
+    trips = {s["id"]: _accepted_trip_for(day, s["id"]) for s in lots}
+    found = [t for t in trips.values() if t]
+    status = "driver_found" if len(found) == len(lots) else "searching"
+    owner = user_id is not None and user_id == lots[0].get("shipper_id")
+    out = {"order_id": order_id, "status": status, "confirmed": order_id in STATE["confirmed_orders"],
+           "lots": len(lots), "lots_with_driver": len(found),
+           "drivers_asked": max(_drivers_asked(s) for s in lots),
+           "radius_km": num(settings()["driver_modes"]["nearby_radius_km"]),
+           "pickup_id": lots[0]["pickup_id"], "drivers": None, "driver_details_hidden": not owner and bool(found),
+           "source_label": DEMO_LABEL}
+    if owner and found:
+        users = {u["id"]: u for u in scenario()["users"]}
+        seen, drivers = set(), []
+        for sid, t in trips.items():
+            if not t or t["vehicle_id"] in seen:
+                continue
+            seen.add(t["vehicle_id"])
+            v = _vehicle(t["vehicle_id"])
+            d = users.get(v.get("driver_id"), {})
+            drivers.append({"name": d.get("name") or v.get("owner"), "phone": d.get("_phone"),
+                            "vehicle_id": v["id"], "vehicle_type": v["type"], "capacity_qtl": v["capacity_qtl"],
+                            "rating_avg": v.get("rating_avg") or d.get("rating_avg"), "trip_id": t["id"],
+                            "shipment_ids": [s for s, x in trips.items() if x is t]})
+        out["drivers"] = drivers
+    return out
 
 
 # ---------- planning ----------

@@ -1,11 +1,13 @@
 "use client";
 // Driver map: places (click one to choose it as the destination), the chosen route with loaded legs
 // solid and empty legs dashed (DESIGN.md §3), and pickup / drop markers. Straight lines, not roads.
+// N2: open requests as markers at their pickup village (icon by load type), a pulsing marker while a
+// farmer waits for a driver, and the visible area reported as a bbox (min_lon,min_lat,max_lon,max_lat).
 import "leaflet/dist/leaflet.css";
 import { useEffect } from "react";
-import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap } from "react-leaflet";
-import type { LatLngBoundsExpression, PathOptions } from "leaflet";
-import { shortName, type Location } from "@/lib/api";
+import { CircleMarker, MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap, useMapEvents } from "react-leaflet";
+import L, { type LatLngBoundsExpression, type PathOptions } from "leaflet";
+import { shortName, type LoadType, type Location, type OpenRequest } from "@/lib/api";
 
 export interface DriverLeg {
   from: [number, number];
@@ -46,15 +48,51 @@ function Fit({ points }: { points: [number, number][] }) {
   return null;
 }
 
+const ICON: Record<LoadType, string> = { produce: "🌾", goods: "📦", livestock: "🐄" };
+const requestIcon = (r: OpenRequest, selected: boolean) =>
+  L.divIcon({
+    className: "",
+    html: `<div class="req-pin ${r.load_type}${r.fits ? "" : " nofit"}${selected ? " sel" : ""}">${ICON[r.load_type]}</div>`,
+    iconSize: [34, 34],
+    iconAnchor: [17, 17],
+  });
+const pulseIcon = L.divIcon({ className: "", html: '<div class="pulse-pin"><i></i></div>', iconSize: [24, 24], iconAnchor: [12, 12] });
+
+/** Several requests from one village: fan them out a little so each can be tapped. */
+function spread(reqs: OpenRequest[], i: number): [number, number] {
+  const r = reqs[i];
+  const same = reqs.filter((x) => x.pickup.id === r.pickup.id);
+  const j = same.indexOf(r);
+  if (same.length < 2) return [r.pickup.lat, r.pickup.lon];
+  const a = (2 * Math.PI * j) / same.length;
+  return [r.pickup.lat + 0.006 * Math.sin(a), r.pickup.lon + 0.007 * Math.cos(a)];
+}
+
+/** Reports the visible area after every pan / zoom (and once at start). */
+function Bounds({ onBounds }: { onBounds: (bbox: string) => void }) {
+  const send = (m: L.Map) => {
+    const b = m.getBounds();
+    onBounds([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()].map((x) => x.toFixed(4)).join(","));
+  };
+  const map = useMapEvents({ moveend: () => send(map) });
+  useEffect(() => send(map), [map]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+
 interface Props {
   locations: Location[];
   legs: DriverLeg[];
   marks: DriverMark[];
   onPick?: (id: string) => void;
+  requests?: OpenRequest[];
+  selected?: string | null;
+  onRequest?: (id: string) => void;
+  onBounds?: (bbox: string) => void;
+  pulse?: [number, number] | null;
 }
 
-export default function DriverMap({ locations, legs, marks, onPick }: Props) {
-  const pts = marks.map((m) => m.at);
+export default function DriverMap({ locations, legs, marks, onPick, requests, selected, onRequest, onBounds, pulse }: Props) {
+  const pts = pulse ? [...marks.map((m) => m.at), pulse] : marks.map((m) => m.at);
   return (
     <MapContainer center={[26.95, 75.6]} zoom={10} className="map" scrollWheelZoom>
       <TileLayer
@@ -81,6 +119,17 @@ export default function DriverMap({ locations, legs, marks, onPick }: Props) {
       {legs.map((g, i) => (
         <Polyline key={`leg-${i}`} positions={[g.from, g.to]} pathOptions={g.loaded ? LEG.loaded : LEG.empty} />
       ))}
+      {onBounds && <Bounds onBounds={onBounds} />}
+      {requests?.map((r, i) => (
+        <Marker key={r.shipment_id} position={spread(requests, i)} icon={requestIcon(r, r.shipment_id === selected)}
+          zIndexOffset={r.shipment_id === selected ? 1000 : 0}
+          eventHandlers={onRequest ? { click: () => onRequest(r.shipment_id) } : undefined}>
+          <Tooltip direction="top" offset={[0, -14]}>
+            {r.quantity_qtl} qtl {r.commodity} · {shortName(r.pickup.name, r.pickup.id)}
+          </Tooltip>
+        </Marker>
+      ))}
+      {pulse && <Marker position={pulse} icon={pulseIcon} />}
       {marks.map((m, i) => (
         <CircleMarker key={`m-${i}`} center={m.at} radius={MARK[m.kind].radius} pathOptions={MARK[m.kind]}>
           <Tooltip direction="top" permanent={m.kind === "start" || m.kind === "end"} className="town-label">
